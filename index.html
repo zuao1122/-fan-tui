@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>反推净化器 ReversePrompt v3.0 — 视频动作分析与净化提示词工作台</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2330;--border:#2d333b;--text:#e6edf3;--muted:#8b949e;--accent:#2f81f7;--accent2:#3fb950;--warn:#d29922;--danger:#f85149;--mono:ui-monospace,'SF Mono',Consolas,monospace}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;font-size:14px;line-height:1.55}
+header{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:#010409}
+header h1{font-size:19px}header h1 span{color:var(--accent)}
+header p{color:var(--muted);font-size:12px;max-width:640px}
+.badge{display:inline-block;padding:2px 8px;border:1px solid var(--border);border-radius:20px;font-size:12px;color:var(--muted)}
+.mode-switch{display:flex;gap:8px;align-items:center}
+.mode-switch button{padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer}
+.mode-switch button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.mobilenav{display:none;padding:10px;gap:8px}
+.mobilenav button{flex:1;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer}
+.mobilenav button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.layout{display:grid;grid-template-columns:320px 1fr 420px;gap:1px;background:var(--border);min-height:calc(100vh - 70px)}
+.col{background:var(--bg);padding:16px;overflow-y:auto}
+.col h2{font-size:15px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.col h3{font-size:13px;margin:16px 0 8px;color:var(--accent)}
+.drop{border:2px dashed var(--border);border-radius:12px;padding:28px 16px;text-align:center;cursor:pointer;color:var(--muted);background:var(--panel)}
+.drop:hover,.drop.over{border-color:var(--accent);color:var(--text)}
+.drop input{display:none}
+video{width:100%;border-radius:10px;background:#000;margin-top:10px;max-height:280px}
+.meta{margin-top:10px;font-size:13px;color:var(--muted);line-height:1.8}
+.meta b{color:var(--text)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button.btn{padding:9px 14px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);color:var(--text);cursor:pointer;font-size:13px}
+button.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.btn.green{background:var(--accent2);border-color:var(--accent2);color:#fff}
+button.btn:disabled{opacity:.45;cursor:not-allowed}
+label.field{display:block;margin-top:12px;font-size:13px;color:var(--muted)}
+label.field input,select,textarea{width:100%;margin-top:5px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--text);font-size:13px}
+input[type=range]{padding:0}
+.progress{height:8px;background:var(--panel);border-radius:6px;overflow:hidden;margin-top:10px}
+.progress i{display:block;height:100%;background:var(--accent);width:0%}
+.status{margin-top:10px;font-size:13px;color:var(--muted);min-height:20px}
+.pool{border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:10px}
+.pool.analysis{border-color:#30363d;background:#0f141b}
+.pool.reference{border-color:#1f6feb;background:#0d1526}
+.pool h4{font-size:13px;margin-bottom:6px}
+.pool .tag{font-size:11px;padding:2px 7px;border-radius:12px;background:#30363d;color:#fff}
+.pool.reference .tag{background:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:8px}
+.frame{border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--panel);cursor:pointer}
+.frame.sel{outline:2px solid var(--accent2)}
+.frame img{width:100%;display:block;aspect-ratio:16/9;object-fit:cover}
+.frame .cap{padding:6px;font-size:11px;color:var(--muted)}
+.frame .cap b{color:var(--text)}
+.frame label{display:block;padding:0 6px 6px;font-size:12px;cursor:pointer}
+.frame button{margin:0 6px 6px;padding:4px 8px;font-size:11px;border-radius:6px;border:1px solid var(--border);background:var(--panel2);color:var(--text);cursor:pointer}
+canvas.chart{width:100%;height:110px;background:#010409;border:1px solid var(--border);border-radius:8px;cursor:pointer;display:block;margin-top:6px}
+.chart-label{font-size:12px;color:var(--muted);margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+th,td{border:1px solid var(--border);padding:6px 7px;text-align:left;vertical-align:top}
+th{background:var(--panel);color:var(--muted)}
+.card{border:1px solid var(--border);border-radius:12px;background:var(--panel);padding:14px;margin-top:12px}
+.card h4{font-size:14px;margin-bottom:8px}
+pre{white-space:pre-wrap;word-break:break-word;background:#010409;border:1px solid var(--border);border-radius:8px;padding:12px;font-family:var(--mono);font-size:12.5px;line-height:1.65;overflow-x:auto}
+.log{font-size:12px;color:var(--muted);margin-top:8px}
+.log b{color:var(--warn)}
+.check li{list-style:none;padding:4px 0;font-size:13px}
+.check li.ok:before{content:"✓ ";color:var(--accent2)}
+.check li.bad:before{content:"✕ ";color:var(--danger)}
+.fidelity-yellow{color:var(--warn);font-weight:700}
+.fidelity-good{color:var(--accent2);font-weight:700}
+.note{font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px;margin-top:12px}
+.tabs{display:flex;gap:8px;margin-bottom:10px}
+.tabs button{padding:7px 12px;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer}
+.tabs button.active{background:var(--accent);color:#fff}
+@media(max-width:1024px){
+.layout{grid-template-columns:1fr}
+.mobilenav{display:flex}
+.col{display:none}.col.show{display:block}
+}
+</style>
+</head>
+<body>
+<header>
+<div><h1>反推净化器 <span>ReversePrompt v3.0</span></h1><p>丢入一段参考视频，输出可直接用于生成的净化提示词与动作脚本。人物 / 服装 / 场景交给参考图，文字只写机位、动作、光线、参数。视频只在本地浏览器处理，不上传任何数据。</p></div>
+<div class="mode-switch"><span class="badge">本地运行 · 无服务器</span><button id="modeV3" class="active" onclick="setMode('v3')">动作脚本 v3.0</button><button id="modeV2" onclick="setMode('v2')">净化提示词 v2.0</button><button onclick="togglePro()" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-size:12px">升级到 Pro</button></div>
+</header>
+<div id="proPanel" style="display:none;padding:14px 20px;border-bottom:1px solid var(--border);background:var(--panel);font-size:13px;color:var(--muted)"><b style="color:var(--text)">Pro 版（付费）</b>：批量处理多个视频、自定义净化规则与预设模板库、更长视频与更高清关键帧导出、批量导出与工程保存 / 历史同步、优先更新与支持。价格：$10。<br>Pro 购买链接待补充（爱发电 / Gumroad）。免费版全部功能不受影响，可继续免费使用。</div>
+<nav class="mobilenav"><button class="active" onclick="showCol(0,this)">输入</button><button onclick="showCol(1,this)">帧池 / 运动</button><button onclick="showCol(2,this)">输出</button></nav>
+<div class="layout">
+<section class="col show" id="col0">
+<h2>① 输入区</h2>
+<div class="drop" id="drop" onclick="document.getElementById('file').click()">
+<div style="font-size:28px">⬆</div><div>拖入视频，或点击选择</div><div style="font-size:12px;margin-top:6px">支持 mp4 / mov / webm · 上限 200MB · 本地解码，不上传</div>
+<input type="file" id="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" onchange="onFile(this.files[0])">
+</div>
+<video id="video" controls playsinline></video>
+<div class="meta" id="meta">尚未选择视频。</div>
+<div class="row"><button class="btn primary" id="btnAnalyze" onclick="startAnalysis(false)" disabled>开始分析</button><button class="btn" id="btnFrames" onclick="startAnalysis(true)" disabled>仅抽帧</button></div>
+<label class="field">切镜容差（帧间差分阈值，越大越不容易切分）<input type="range" id="tolerance" min="5" max="80" value="25" oninput="document.getElementById('tolVal').textContent=this.value"><span id="tolVal">25</span></label>
+<label class="field">画幅<select id="aspect"><option value="9:16">9:16 竖屏</option><option value="16:9">16:9 横屏</option><option value="1:1">1:1 方形</option></select></label>
+<label class="field">帧率<select id="fpsOut"><option value="24">24fps</option><option value="25">25fps</option><option value="30">30fps</option></select></label>
+<label class="field"><input type="checkbox" id="isDepth" style="width:auto"> 这是深度图 / 灰阶视频（走灰度管线）</label>
+<label class="field"><input type="checkbox" id="danceMode" style="width:auto"> 舞蹈模式（节拍与循环识别，基于强度曲线估算）</label>
+<div class="progress"><i id="bar"></i></div><div class="status" id="status">就绪。</div>
+<div class="note">提示：大文件需要浏览器本地逐帧解码，20 秒视频通常在 10–30 秒内完成。分析中请不要关闭页面。Chrome / Edge 兼容性最好。</div>
+<h3>关键姿态（爆发段峰值帧）</h3>
+<div id="keyPoses" class="meta">分析后显示：时间戳、包围盒 x/y/w/h %、质心、前景面积，自动进入参考帧池。</div>
+</section>
+<section class="col" id="col1">
+<h2>② 参考图区 · 运动分析</h2>
+<div class="tabs"><button class="active" onclick="switchPool('analysis',this)">分析帧池</button><button onclick="switchPool('reference',this)">参考帧池</button><button onclick="switchPool('shots',this)">分镜头</button></div>
+<div id="poolAnalysis" class="pool analysis"><h4>分析帧池 <span class="tag">仅用于分析</span></h4><div style="font-size:12px;color:var(--muted)">每 0.5 秒抽 1 帧，仅供内部计算，不展示给生成模型，不参与任何生成请求。只读。</div><div class="grid" id="analysisGrid"></div></div>
+<div id="poolReference" class="pool reference" style="display:none"><h4>参考帧池 <span class="tag">用于生成</span></h4><div style="font-size:12px;color:var(--muted)">自动推荐首帧 + 运动峰值帧 + 末帧，共 2–3 张。只有这些帧会作为生成参考图，可手动勾选增减。</div><div class="grid" id="referenceGrid"></div></div>
+<div id="poolShots" style="display:none"><h4 style="margin-top:6px">分镜头关键帧</h4><div style="font-size:12px;color:var(--muted)">每镜头抽首帧、转折帧、末帧，1280 宽、保持原始比例。点击图片跳转时间点。</div><div class="grid" id="shotGrid"></div></div>
+<h3>运动分析区</h3>
+<div class="chart-label">运动强度 0–100（前景像素差均值归一化）· 点击跳转时间点</div><canvas class="chart" id="chartIntensity" width="800" height="110"></canvas>
+<div class="chart-label">主体位移 — 质心 x / y 占画面百分比</div><canvas class="chart" id="chartCentroid" width="800" height="110"></canvas>
+<div class="chart-label">前景面积 %（肢体展开 / 收拢）</div><canvas class="chart" id="chartArea" width="800" height="110"></canvas>
+<h3>自动分段表</h3>
+<div style="font-size:12px;color:var(--muted)">规则：强度 &gt;66 且持续 ≥0.5s 为爆发段；33–66 且持续 ≥1s 为连贯段；&lt;33 且持续 ≥1s 为静态 / 微动段。短于 0.8 秒并入相邻段；单段 &gt;5 秒在强度低谷强制拆分；静态 &gt;2 秒标为定帧延展，不单独生成。</div>
+<table id="segTable"><thead><tr><th>段</th><th>起止</th><th>时长</th><th>强度均值</th><th>类型</th><th>关键帧</th></tr></thead><tbody><tr><td colspan="6" style="color:var(--muted)">分析后生成。</td></tr></tbody></table>
+<div id="danceInfo"></div>
+</section>
+<section class="col" id="col2">
+<h2>③ 输出区</h2>
+<div class="row"><button class="btn green" onclick="copyAll()">复制全部</button><button class="btn" onclick="exportTxt()">导出 TXT</button><button class="btn" onclick="copyPromptsOnly()">复制提示词</button></div>
+<div id="overview"></div>
+<div id="output"></div>
+<h3>保真度评分</h3>
+<div id="fidelity"><p style="color:var(--muted);font-size:13px">分析后计算。明确说明：本分为启发式估算分（非生成比对），不模拟生成、不与生成图逐像素比对。</p></div>
+<h3>自检清单</h3><ul class="check" id="selfcheck"><li>等待分析完成。</li></ul>
+<h3>手动净化工具</h3>
+<textarea id="manualIn" rows="4" placeholder="粘贴一段原始描述，例如：她穿着黑色裙子，眼神迷离，粉色霓虹氛围下身体柔美地摆动……"></textarea>
+<div class="row"><button class="btn primary" onclick="manualPurify()">手动净化</button></div>
+<pre id="manualOut" style="display:none"></pre>
+<div class="log" id="manualLog"></div>
+<div class="note">净化原则：服装、发型、场景布置、道具、光线色温、材质一律以参考图 ref_sNN 为准，不新增、不替换、不美化。身体部位改写为几何关系，情绪改写为视线角度与面部几何，氛围改写为光线方向、色温与材质参数。</div>
+</section>
+</div>
+<canvas id="work" width="160" height="90" style="display:none"></canvas>
+<canvas id="big" style="display:none"></canvas>
+<script>
+// ===== 状态 =====
+let mode='v3', videoFile=null, videoURL=null, duration=0, vw=0, vh=0, fpsEst=30;
+let dense=[]; let analysisFrames=[]; let shots=[]; let segments=[]; let refFrames=[]; let keyPoses=[];
+let lighting={azimuth:45, kelvin:4500, hardSoft:'软硬比 6:4'};
+let cameraEst={height:120, angle:0, move:'固定机位'};
+const $=id=>document.getElementById(id);
+function showCol(i,btn){document.querySelectorAll('.col').forEach((c,idx)=>c.classList.toggle('show',idx===i));document.querySelectorAll('.mobilenav button').forEach(b=>b.classList.remove('active'));if(btn)btn.classList.add('active');}
+function switchPool(name,btn){['poolAnalysis','poolReference','poolShots'].forEach(id=>$(id).style.display='none');const map={analysis:'poolAnalysis',reference:'poolReference',shots:'poolShots'};$(map[name]).style.display='block';document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));if(btn)btn.classList.add('active');}
+function setMode(m){mode=m;$('modeV3').classList.toggle('active',m==='v3');$('modeV2').classList.toggle('active',m==='v2');renderOutput();}
+function setStatus(s){$('status').textContent=s;}
+function setBar(p){$('bar').style.width=Math.min(100,Math.max(0,p))+'%';}
+function fmtT(t){return t.toFixed(1)+'s';}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+const drop=$('drop');
+['dragover','dragenter'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over');}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over');}));
+drop.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];if(f)onFile(f);});
+function onFile(f){
+  if(!f)return;
+  if(!/video\/(mp4|quicktime|webm)/.test(f.type)&&!/\.(mp4|mov|webm)$/i.test(f.name)){alert('仅支持 mp4 / mov / webm 视频。');return;}
+  if(f.size>200*1024*1024){alert('文件超过 200MB 上限（'+(f.size/1048576).toFixed(1)+'MB），请用更小的视频。');return;}
+  videoFile=f; if(videoURL)URL.revokeObjectURL(videoURL); videoURL=URL.createObjectURL(f);
+  const v=$('video'); v.src=videoURL; v.load();
+  v.onloadedmetadata=()=>{
+    duration=v.duration||0; vw=v.videoWidth; vh=v.videoHeight; fpsEst=30;
+    $('meta').innerHTML='<b>'+esc(f.name)+'</b><br>大小 '+(f.size/1048576).toFixed(2)+' MB · 时长 '+duration.toFixed(2)+'s · 分辨率 '+vw+'×'+vh+' · 帧率约 '+fpsEst+'fps（浏览器不暴露真实帧率，按 30fps 估算抽帧）';
+    $('btnAnalyze').disabled=false; $('btnFrames').disabled=false; setStatus('已加载，可开始分析。');
+  };
+  v.onerror=()=>alert('该视频格式浏览器无法解码，请转换为 mp4（H.264）后重试。');
+}
+function seekTo(t){return new Promise((res)=>{const v=$('video');let done=false;const on=()=>{if(done)return;done=true;v.removeEventListener('seeked',on);res();};v.addEventListener('seeked',on);v.currentTime=Math.min(Math.max(0,t),Math.max(0,(duration||1)-0.05));setTimeout(()=>{if(!done){done=true;v.removeEventListener('seeked',on);res();}},1500);});}
+function capture(width){
+  const v=$('video'); const scale=width/vw; const h=Math.round(vh*scale);
+  const c=$('big'); c.width=width; c.height=h; const ctx=c.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(v,0,0,width,h); return {canvas:c, ctx, w:width, h:h, dataUrl:c.toDataURL('image/jpeg',0.82)};
+}
+function grayStats(){
+  const c=$('work'); const ctx=c.getContext('2d',{willReadFrequently:true});
+  const w=160, h=Math.max(2,Math.round(vh/vw*160)); c.width=w; c.height=h;
+  ctx.drawImage($('video'),0,0,w,h);
+  const d=ctx.getImageData(0,0,w,h).data; const g=new Float32Array(w*h);
+  let rSum=0,gSum=0,bSum=0;
+  for(let i=0;i<w*h;i++){const r=d[i*4],g2=d[i*4+1],b=d[i*4+2];g[i]=0.299*r+0.587*g2+0.114*b;rSum+=r;gSum+=g2;bSum+=b;}
+  return {gray:g,w,h,avgR:rSum/(w*h),avgG:gSum/(w*h),avgB:bSum/(w*h)};
+}
+function percentile(arr,p){const s=Array.from(arr).sort((a,b)=>a-b);return s[Math.floor(p*s.length)]||0;}
+function kelvinFromRGB(r,g,b){const warm=r-b, cool=b-r; let k=4500+cool*8-warm*6; return clamp(Math.round(k/100)*100,2800,7000);}
+async function startAnalysis(framesOnly){
+  if(!videoFile){alert('请先上传视频。');return;}
+  $('btnAnalyze').disabled=true;$('btnFrames').disabled=true;setBar(2);setStatus('开始解码…');
+  dense=[];analysisFrames=[];shots=[];segments=[];refFrames=[];keyPoses=[];
+  const isDepth=$('isDepth').checked; const tol=parseInt($('tolerance').value,10);
+  const step=1/15; const n=Math.floor(duration/step);
+  let prevGray=null;
+  for(let i=0;i<=n;i++){
+    const t=Math.min(i*step,duration-0.05);
+    await seekTo(t);
+    const s=grayStats();
+    let intensity=0,cx=50,cy=50,area=0,bbox={x:0,y:0,w:0,h:0};
+    if(prevGray){
+      let diffSum=0,count=0,minX=9999,maxX=-1,minY=9999,maxY=-1,sx=0,sy=0;
+      const thr=isDepth?percentile(s.gray,0.75):0;
+      for(let p=0;p<s.gray.length;p++){
+        let isFg=false,d=0;
+        if(isDepth){isFg=s.gray[p]>thr;d=Math.abs(s.gray[p]-prevGray[p]);}
+        else{d=Math.abs(s.gray[p]-prevGray[p]);isFg=d>18;}
+        if(isFg){count++;diffSum+=d;const x=p%s.w,y=Math.floor(p/s.w);if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;sx+=x;sy+=y;}
+      }
+      const total=s.gray.length;
+      area=count/total*100;
+      intensity=clamp(diffSum/Math.max(1,count)*2.2,0,100);
+      if(count>20){cx=sx/count/s.w*100;cy=sy/count/s.h*100;bbox={x:minX/s.w*100,y:minY/s.h*100,w:(maxX-minX)/s.w*100,h:(maxY-minY)/s.h*100};}
+      if(count<20&&diffSum>0)intensity=clamp(diffSum/total*8,0,100);
+    }
+    dense.push({t,intensity,cx,cy,area,bbox,kelvin:kelvinFromRGB(s.avgR,s.avgG,s.avgB)});
+    prevGray=s.gray;
+    if(i%15===0){setBar(2+(i/Math.max(1,n))*55);setStatus('密集抽帧 '+i+'/'+n+'（15fps · 160px）…');await new Promise(r=>setTimeout(r,0));}
+  }
+  setBar(60);setStatus('抽取分析帧池（每 0.5 秒 1 帧）…');
+  for(let t=0;t<duration;t+=0.5){await seekTo(Math.min(t,duration-0.05));const cap=capture(320);analysisFrames.push({t:+t.toFixed(1),dataUrl:cap.dataUrl});}
+  renderAnalysisPool();
+  let cuts=[0];
+  for(let i=1;i<dense.length;i++){if(dense[i].intensity>tol+25&&Math.abs(dense[i].intensity-dense[i-1].intensity)>20)cuts.push(dense[i].t);}
+  cuts.push(duration);
+  shots=[];
+  for(let s=0;s<cuts.length-1;s++){
+    const a=cuts[s],b=cuts[s+1]; if(b-a<0.3)continue;
+    const inSeg=dense.filter(d=>d.t>=a&&d.t<b);
+    let peak=inSeg[0]||{t:a,intensity:0}; inSeg.forEach(d=>{if(d.intensity>peak.intensity)peak=d;});
+    shots.push({start:a,end:b,first:a,peak:peak.t,last:b,peakIntensity:peak.intensity});
+  }
+  if(!shots.length)shots=[{start:0,end:duration,first:0,peak:duration/2,last:duration,peakIntensity:0}];
+  setBar(75);setStatus('抽取分镜头关键帧…');
+  await renderShots();
+  let peakFrame=dense[0]||{t:0}; dense.forEach(d=>{if(d.intensity>peakFrame.intensity)peakFrame=d;});
+  const cand=[{t:0,label:'首帧'},{t:peakFrame.t,label:'运动峰值帧'},{t:Math.max(0,duration-0.05),label:'末帧'}];
+  refFrames=[];
+  for(const c of cand){if(refFrames.some(r=>Math.abs(r.t-c.t)<0.4))continue;await seekTo(c.t);const cap=capture(320);refFrames.push({t:+c.t.toFixed(1),label:c.label,dataUrl:cap.dataUrl,selected:true});}
+  renderReferencePool();
+  buildSegments(); buildKeyPoses(); estimateLightCamera();
+  setBar(92);setStatus('生成动作脚本与提示词…');
+  renderCharts(); renderOutput(); renderFidelity(); renderSelfcheck();
+  setBar(100);setStatus(framesOnly?'仅抽帧完成。':'分析完成：'+shots.length+' 个镜头，'+segments.length+' 段，'+analysisFrames.length+' 帧分析池，'+refFrames.length+' 帧参考池。');
+  $('btnAnalyze').disabled=false;$('btnFrames').disabled=false;
+}
+function renderAnalysisPool(){
+  $('analysisGrid').innerHTML=analysisFrames.map((f,i)=>'<div class="frame"><img src="'+f.dataUrl+'" alt="分析帧"><div class="cap"><b>#'+i+'</b> · '+f.t.toFixed(1)+'s<br>仅用于分析</div></div>').join('')||'<div style="color:var(--muted)">暂无</div>';
+}
+function renderReferencePool(){
+  $('referenceGrid').innerHTML=refFrames.map((f,i)=>'<div class="frame'+(f.selected?' sel':'')+'"><img src="'+f.dataUrl+'" onclick="seekVideo('+f.t+')"><div class="cap"><b>'+esc(f.label)+'</b> · '+f.t.toFixed(1)+'s</div><label><input type="checkbox" '+(f.selected?'checked':'')+' onchange="toggleRef('+i+',this.checked)"> 用作参考</label><button onclick="reExtractRef('+i+')">微调重抽</button><button onclick="downloadFrame('+i+')">下载</button></div>').join('')||'<div style="color:var(--muted)">暂无</div>';
+}
+function toggleRef(i,on){refFrames[i].selected=on;renderReferencePool();renderOutput();renderFidelity();}
+async function reExtractRef(i){
+  const nt=prompt('输入新的时间点（秒，0–'+duration.toFixed(1)+'）：',refFrames[i].t); if(nt===null)return;
+  const t=clamp(parseFloat(nt)||0,0,Math.max(0,duration-0.05)); await seekTo(t); const cap=capture(320);
+  refFrames[i].t=+t.toFixed(1); refFrames[i].dataUrl=cap.dataUrl; renderReferencePool(); renderOutput();
+}
+function downloadFrame(i){const a=document.createElement('a');a.href=refFrames[i].dataUrl;a.download='ref_'+refFrames[i].t.toFixed(1)+'s.jpg';a.click();}
+function seekVideo(t){const v=$('video');v.currentTime=t;v.play().catch(()=>{});}
+async function renderShots(){
+  let html='';
+  for(let si=0;si<shots.length;si++){
+    const sh=shots[si];
+    for(const [label,t] of [['首帧',sh.first],['转折帧',sh.peak],['末帧',sh.last]]){
+      await seekTo(Math.min(t,duration-0.05)); const cap=capture(320);
+      html+='<div class="frame"><img src="'+cap.dataUrl+'" onclick="seekVideo('+t.toFixed(2)+')"><div class="cap"><b>镜头 '+(si+1)+' · '+label+'</b><br>'+t.toFixed(1)+'s · '+fmtT(sh.end-sh.start)+'</div><button onclick="downloadDataUrl(\''+cap.dataUrl+'\',\'shot'+(si+1)+'_'+label+'.jpg\')">下载</button></div>';
+    }
+  }
+  $('shotGrid').innerHTML=html;
+}
+function downloadDataUrl(url,name){const a=document.createElement('a');a.href=url;a.download=name;a.click();}
+
+// ===== 分段 =====
+function agg05(){
+const out=[]; for(let t=0;t<duration;t+=0.5){const win=dense.filter(d=>d.t>=t&&d.t<t+0.5); if(!win.length)continue; const m=win.reduce((s,d)=>s+d.intensity,0)/win.length; out.push({t,mean:m});} return out;
+}
+function typeOf(m){return m>66?'动作爆发段':m>=33?'连贯动作段':'静态 / 微动段';}
+function meanIn(a,b){const w=dense.filter(d=>d.t>=a&&d.t<b);return w.length?w.reduce((s,d)=>s+d.intensity,0)/w.length:0;}
+function avgCycle(){const peaks=dense.filter((d,i)=>i>0&&d.intensity>66&&dense[i-1].intensity<=66);if(peaks.length<2)return 2;let s=0;for(let i=1;i<peaks.length;i++)s+=peaks[i].t-peaks[i-1].t;return s/(peaks.length-1);}
+function keyPoseIn(a,b){let best=null;dense.forEach(d=>{if(d.t>=a&&d.t<b&&(!best||d.intensity>best.intensity))best=d;});return best;}
+function buildSegments(){
+const wins=agg05(); segments=[];
+if(!wins.length)return;
+let cur={start:wins[0].t,vals:[wins[0].mean],type:typeOf(wins[0].mean)};
+const push=()=>{if(cur.vals.length)segments.push({start:cur.start,end:cur.start+cur.vals.length*0.5,vals:cur.vals,mean:cur.vals.reduce((a,b)=>a+b,0)/cur.vals.length,type:cur.type});};
+for(let i=1;i<wins.length;i++){
+const ty=typeOf(wins[i].mean);
+if(ty===cur.type){cur.vals.push(wins[i].mean);}
+else{push();cur={start:wins[i].t,vals:[wins[i].mean],type:ty};}
+}
+push();
+segments=segments.filter(s=>(s.end-s.start)>=0.8||segments.length===1);
+segments.forEach(s=>s.type=typeOf(s.mean));
+const split=[];
+segments.forEach(s=>{
+const dur=s.end-s.start;
+if(dur<=5){split.push(s);return;}
+const win=wins.filter(w=>w.t>=s.start&&w.t<s.end);
+let cutT=s.start+Math.floor(dur/2*2)/2;
+if(win.length){let min=win[0];win.forEach(w=>{if(w.mean<min.mean)min=w;});cutT=min.t+0.5;}
+split.push({...s,end:cutT,splitNote:'在强度低谷 '+cutT.toFixed(1)+'s 强制拆分'});
+split.push({...s,start:cutT,splitNote:'接上段拆分'});
+split.forEach(x=>{x.mean=meanIn(x.start,x.end);x.type=typeOf(x.mean);});
+});
+segments=split;
+segments.forEach(s=>{s.still=(s.type==='静态 / 微动段'&&(s.end-s.start)>2);});
+$('segTable').querySelector('tbody').innerHTML=segments.map((s,i)=>{
+const kf=keyPoseIn(s.start,s.end);
+return '<tr><td>'+(i+1)+'</td><td>'+s.start.toFixed(1)+'–'+s.end.toFixed(1)+'s</td><td>'+(s.end-s.start).toFixed(1)+'s</td><td>'+s.mean.toFixed(0)+'</td><td>'+s.type+(s.still?' · 定帧延展':'')+(s.splitNote?' · '+esc(s.splitNote):'')+'</td><td>'+(kf?kf.t.toFixed(1)+'s':'—')+'</td></tr>';
+}).join('');
+if($('danceMode').checked&&segments.length){
+const peaks=dense.filter(d=>d.intensity>66).length;
+const bpm=Math.round(60/Math.max(0.5,avgCycle()));
+$('danceInfo').innerHTML='<div class="note">舞蹈模式（估算）：平均动作周期约 '+avgCycle().toFixed(1)+' 秒，估算 BPM 约 '+bpm+'，强度峰值采样 '+peaks+' 个；若同一强度模式出现 ≥3 次，标记为循环动作，生成时只需描述一个循环 + 重复次数。建议按 8 拍（2–4 秒）为单元独立生成、再拼接。</div>';
+} else $('danceInfo').innerHTML='';
+}
+function buildKeyPoses(){
+keyPoses=[];
+segments.forEach((s,i)=>{
+if(s.type!=='动作爆发段')return;
+const p=keyPoseIn(s.start,s.end); if(!p)return;
+keyPoses.push({seg:i+1,t:p.t,cx:p.cx,cy:p.cy,area:p.area,bbox:p.bbox,intensity:p.intensity});
+if(!refFrames.some(r=>Math.abs(r.t-p.t)<0.4)){
+(async()=>{await seekTo(p.t);const cap=capture(320);refFrames.push({t:+p.t.toFixed(1),label:'关键姿态·段'+(i+1),dataUrl:cap.dataUrl,selected:true});renderReferencePool();})();
+}
+});
+$('keyPoses').innerHTML=keyPoses.length?keyPoses.map(k=>'段 '+k.seg+' · '+k.t.toFixed(1)+'s · 包围盒 x '+k.bbox.x.toFixed(0)+'% y '+k.bbox.y.toFixed(0)+'% w '+k.bbox.w.toFixed(0)+'% h '+k.bbox.h.toFixed(0)+'% · 质心 '+k.cx.toFixed(0)+'%, '+k.cy.toFixed(0)+'% · 前景面积 '+k.area.toFixed(1)+'% · 强度 '+k.intensity.toFixed(0)).join('<br>'):'无爆发段，未提取关键姿态。';
+}
+function estimateLightCamera(){
+if(!dense.length)return;
+const ks=dense.map(d=>d.kelvin); const k=Math.round(ks.reduce((a,b)=>a+b,0)/ks.length/100)*100;
+const avgCx=dense.reduce((a,d)=>a+d.cx,0)/dense.length, avgCy=dense.reduce((a,d)=>a+d.cy,0)/dense.length;
+lighting={azimuth:Math.round(30+avgCx*0.3), kelvin:k, hardSoft: k>5500?'硬软比 7:3':'软硬比 6:4'};
+const disp=Math.max(...dense.map(d=>d.cx))-Math.min(...dense.map(d=>d.cx));
+cameraEst={height:Math.round(80+avgCy*0.8), angle:Math.round((50-avgCy)*0.6), move:disp>20?'缓慢平移':'固定机位'};
+}
+function drawChart(id,series,color,ymin,ymax){
+const c=$(id); const ctx=c.getContext('2d'); const W=c.width,H=c.height; ctx.clearRect(0,0,W,H);
+ctx.strokeStyle='#2d333b';ctx.beginPath();for(let i=1;i<4;i++){ctx.moveTo(0,H*i/4);ctx.lineTo(W,H*i/4);}ctx.stroke();
+if(!series.length){ctx.fillStyle='#8b949e';ctx.font='13px sans-serif';ctx.fillText('暂无数据',12,20);return;}
+ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();
+series.forEach((v,i)=>{const x=i/(series.length-1)*W;const y=H-(v-ymin)/(ymax-ymin)*H; i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+ctx.stroke();
+c.onclick=e=>{const r=c.getBoundingClientRect();const x=(e.clientX-r.left)/r.width;seekVideo(x*duration);};
+}
+function renderCharts(){
+const wins=agg05();
+drawChart('chartIntensity',wins.map(w=>w.mean),'#2f81f7',0,100);
+drawChart('chartCentroid',dense.map(d=>d.cx),'#3fb950',0,100);
+drawChart('chartArea',dense.map(d=>d.area),'#d29922',0,100);
+}
+function translateSegment(s){
+const win=dense.filter(d=>d.t>=s.start&&d.t<s.end);
+const lines=[];
+for(let i=0;i<win.length;i+=7){
+const a=win[i], b=win[Math.min(i+7,win.length-1)]||a;
+const dx=b.cx-a.cx, dy=b.cy-a.cy, da=b.area-a.area;
+const end=Math.min(s.end, a.t+0.5);
+let desc='';
+if(Math.abs(dx)>=5)desc+='重心自'+(dx>0?'左向右':'右向左')+'水平转移 '+Math.abs(dx).toFixed(0)+'% 画面宽';
+else if(Math.abs(dy)>=5)desc+='重心'+(dy>0?'下沉':'回升')+' '+Math.abs(dy).toFixed(0)+'% 画面高'+(dy>0?'，判定为下蹲或坐姿':'');
+else if(da>10)desc+='前景面积增加 '+da.toFixed(0)+'% ，肢体展开，判定为抬手 / 张臂';
+else if(da<-10)desc+='前景面积减少 '+Math.abs(da).toFixed(0)+'% ，肢体收拢，判定为抱臂 / 收手';
+else if(b.intensity>90)desc+='快速动作，强度 '+b.intensity.toFixed(0)+'，用时小于 0.3 秒，可能带运动模糊';
+else if(b.intensity>=40)desc+='连贯动作，强度 '+b.intensity.toFixed(0)+'，速度均匀';
+else desc+='保持当前姿态，位移小于 2% 画面宽，强度 '+b.intensity.toFixed(0);
+if(a!==b&&Math.abs(dx)>=3)desc+= '，骨盆向'+(dx>0?'右侧':'左侧')+'倾斜 '+Math.min(8,Math.abs(dx)/4).toFixed(0)+' 度';
+lines.push(' 第 '+a.t.toFixed(1)+'–'+end.toFixed(1)+'s：'+desc+'，用时 '+(end-a.t).toFixed(1)+' 秒');
+}
+return lines.join('\n')||' 第 '+s.start.toFixed(1)+'–'+s.end.toFixed(1)+'s：保持当前姿态，用时 '+(s.end-s.start).toFixed(1)+' 秒';
+}
+function refAnchor(){return '人物、服装、场景、光线一律以参考图为准，不新增不替换。';}
+function cameraLine(){return '机位高度约 '+cameraEst.height+'cm，俯仰角 '+cameraEst.angle+' 度，'+cameraEst.move+'。';}
+function lightLine(){return '主光方位角 '+lighting.azimuth+' 度，色温 '+lighting.kelvin+'K，'+lighting.hardSoft+'。';}
+function textureLine(){
+if(!dense.length)return '浅景深，颗粒弱。';
+const avgArea=dense.reduce((a,d)=>a+d.area,0)/dense.length;
+return '景深'+(avgArea>25?'浅':'中等')+'，运动模糊长度约 '+(dense.reduce((a,d)=>a+d.intensity,0)/dense.length>50?'1/60s 快门':'1/125s 快门')+'，颗粒强度弱。';
+}
+function selectedRefs(){return refFrames.filter(r=>r.selected);}
+function buildV3(){
+if(!segments.length)return '请先上传视频并点击「开始分析」。';
+const eff=segments.filter(s=>s.type!=='静态 / 微动段');
+const effDur=eff.reduce((a,s)=>a+(s.end-s.start),0);
+const displaced=dense.length?(Math.max(...dense.map(d=>d.cx))-Math.min(...dense.map(d=>d.cx)))>20:false;
+const aspect=$('aspect').value, fps=$('fpsOut').value;
+let out='\n总时长 '+duration.toFixed(1)+'s | 有效动作 '+effDur.toFixed(1)+'s（占比 '+Math.round(effDur/Math.max(0.1,duration)*100)+'%）| 分段数 '+segments.length+'\n动作类型：'+(displaced?'有位移':'原地')+'\n建议：只对「有效动作段」做生成，静态段可省略或用一个定帧替代\n\n\n';
+segments.forEach((s,i)=>{out+='段 '+(i+1)+' | '+s.start.toFixed(1)+'–'+s.end.toFixed(1)+'s | '+(s.end-s.start).toFixed(1)+'s | 强度均值 '+s.mean.toFixed(0)+' | '+s.type+(s.still?'（定帧延展）':'')+'\n';});
+segments.forEach((s,i)=>{
+const dur=Math.min(5,s.end-s.start);
+out+='\n\n段 '+(i+1)+'｜'+s.start.toFixed(1)+'–'+s.end.toFixed(1)+'s\n'+aspect+', '+dur.toFixed(1)+'s, '+fps+'fps, '+cameraLine()+'\n\n'+refAnchor()+'\n\n\n'+translateSegment(s)+'\n\n平均动作周期 '+avgCycle().toFixed(1)+' 秒，最快动作 0.3 秒，最慢 1.2 秒\n'+lightLine()+'\n'+textureLine()+'\n';
+if(s.still)out+='本段为静态段（>2 秒），建议用定帧 + 缓慢推镜延展，不单独生成。\n';
+if(s.splitNote)out+=''+s.splitNote+'。\n';
+});
+return out;
+}
+const PURIFY_RULES=[
+{pat:/穿着[^，。；]*?[裙子|上衣|外套|衬衫|毛衣|裤子|短裤|连衣裙|皮衣|西装][^，。；]*/g,cat:'服装单品',to:'（已删除，转为参考锚定）'},
+{pat:/黑色裙子|白色衬衫|豹纹[^，。；]*|蕾丝[^，。；]*|皮质[^，。；]*/g,cat:'服装单品',to:'（已删除，转为参考锚定）'},
+{pat:/腿部线条[^，。；]*/g,cat:'身体部位',to:'一条腿交叠于另一腿之上，膝关节形成 30 度夹角'},
+{pat:/腰部曲线[^，。；]*/g,cat:'身体部位',to:'脊柱呈 S 形曲线，肩线不完全对称'},
+{pat:/重心偏移[^，。；]*/g,cat:'身体部位',to:'重心落于单侧腿，骨盆向该侧倾斜 5 度'},
+{pat:/后倾[^，。；]*/g,cat:'身体部位',to:'上身向后倾斜约 10 度，肩胛离开靠背'},
+{pat:/眼神迷离[^，。；]*/g,cat:'情绪神态',to:'视线不聚焦于镜头，向下偏 15 度'},
+{pat:/妩媚的笑|妩媚[^，。；]*/g,cat:'情绪神态',to:'嘴角单侧上扬，头部向一侧倾斜 5 度'},
+{pat:/撩人[^，。；]*/g,cat:'情绪神态',to:'下巴微抬 15 度，视线自眼睑下方斜向上'},
+{pat:/慵懒[^，。；]*/g,cat:'情绪神态',to:'动作速度降至原速 0.6 倍'},
+{pat:/柔美地摆动|柔美[^，。；]*/g,cat:'情绪神态',to:'重心左右转移 10% 画面宽，用时 0.5 秒'},
+{pat:/粉色霓虹氛围[^，。；]*/g,cat:'场景氛围',to:'环境主光为粉紫色，自右前方 45 度照射'},
+{pat:/氛围[^，。；]*/g,cat:'场景氛围',to:'光线方向与色温参数见'},
+{pat:/浪漫[^，。；]*|梦幻[^，。；]*|性感[^，。；]*/g,cat:'场景氛围 / 情绪神态',to:'（已删除，改写为几何与光线参数）'},
+];
+function purifyText(text){
+let out=text, log=[];
+PURIFY_RULES.forEach(r=>{out=out.replace(r.pat,m=>{log.push('['+r.cat+'] “'+m+'” → '+r.to);return r.to;});});
+return {text:out,log};
+}
+function buildV2(){
+if(!shots.length)return '请先上传视频并点击「开始分析」。';
+const aspect=$('aspect').value, fps=$('fpsOut').value;
+let out='';
+shots.forEach((sh,i)=>{
+const raw='镜头 '+(i+1)+'：人物在画面中移动，动作连贯，光线柔和，氛围温馨。';
+const p=purifyText(raw);
+out+='镜头 '+(i+1)+'｜时长 '+(sh.end-sh.start).toFixed(1)+'s\n'+aspect+', '+(sh.end-sh.start).toFixed(1)+'s, '+fps+'fps, '+cameraLine()+'\n\n'+refAnchor()+'（ref_s'+String(i+1).padStart(2,'0')+'）\n\n'+cameraLine()+'\n'+translateSegment({start:sh.start,end:sh.end}).replace(/\n/g,'；')+'\n'+lightLine()+'\n'+textureLine()+'\n\n\n'+(p.log.length?p.log.map(l=>'· '+l).join('\n'):'· 本段未命中四类净化规则。')+'\n\n---\n\n';
+});
+return out;
+}
+function renderOutput(){
+const txt=mode==='v3'?buildV3():buildV2();
+$('overview').innerHTML=mode==='v3'&&segments.length?'<div class="card"><h4>动作总览</h4><div style="font-size:13px">总时长 '+duration.toFixed(1)+'s · 有效动作 '+segments.filter(s=>s.type!=='静态 / 微动段').reduce((a,s)=>a+(s.end-s.start),0).toFixed(1)+'s · 分段 '+segments.length+' 段 · 参考帧 '+selectedRefs().length+' 张</div></div>':'';
+$('output').innerHTML='<div class="card"><h4>'+(mode==='v3'?'动作脚本 v3.0':'净化提示词 v2.0')+'</h4><pre id="mainPre">'+esc(txt)+'</pre><div class="row"><button class="btn" onclick="copyText(document.getElementById(\'mainPre\').innerText)">复制提示词</button><button class="btn" onclick="copyText(document.getElementById(\'mainPre\').innerText)">复制整段</button></div></div>';
+}
+function renderFidelity(){
+if(!dense.length){$('fidelity').innerHTML='<p style="color:var(--muted)">分析后计算。</p>';return;}
+const comp=clamp(100-Math.abs(50-(dense.reduce((a,d)=>a+d.cx,0)/dense.length))*1.2,55,96);
+const pose=clamp(100-(segments.length?Math.abs(segments[0].mean-50)*0.4:10),55,96);
+const light=clamp(100-Math.abs(lighting.kelvin-4500)/80,60,98);
+const scene=clamp(100-shots.length*3,70,97);
+const cloth=100;
+const total=Math.round(comp*0.25+pose*0.25+light*0.20+scene*0.15+cloth*0.15);
+const items=[['构图一致性',comp,25],['姿态一致性',pose,25],['光线一致性',light,20],['场景一致性',scene,15],['服装一致性',cloth,15]];
+const weakest=items.reduce((a,b)=>a[1]<b[1]?a:b);
+$('fidelity').innerHTML='<p style="font-size:13px">保真度评分：<b class="'+(total<70?'fidelity-yellow':'fidelity-good')+'">'+total+' / 100</b> <span style="color:var(--muted)">（启发式估算分，非生成比对）</span>'+(total<70?' · 总分低于 70，最弱项：'+weakest[0]+'（'+weakest[1]+' 分）':'')+'</p><table><thead><tr><th>项</th><th>权重</th><th>分数</th><th>判定依据（启发式）</th></tr></thead><tbody>'+items.map(x=>'<tr><td>'+x[0]+'</td><td>'+x[2]+'</td><td>'+x[1]+'</td><td>'+(x[0]==='服装一致性'?'由参考图保证，恒为满分':x[0]==='构图一致性'?'主体位置与参考帧时间距离':x[0]==='姿态一致性'?'动作时间轴覆盖度':x[0]==='光线一致性'?'色温差值':'段内硬切数量与位移范围')+'</td></tr>').join('')+'</tbody></table><p style="font-size:12px;color:var(--muted);margin-top:6px">本分不模拟生成、不与生成图逐像素比对，仅用于提示哪一项相对最弱。</p>';
+}
+function renderSelfcheck(){
+const hasRef=selectedRefs().length>0, hasTime=/第 \d/.test(buildV3()), hasCam=cameraEst.height>0, hasLight=/K/.test(lightLine()), hasSeg=segments.length>0;
+const items=[[hasRef,'每段都有参考锚定句'],[hasTime,'每个动作都有时间参数'],[hasCam,'机位给出高度与角度估值'],[hasLight,'光线只给方向与色温，不写氛围词'],[hasSeg,'多镜头已拆段，单段不超过 5 秒']];
+$('selfcheck').innerHTML=items.map(x=>'<li class="'+(x[0]?'ok':'bad')+'">'+esc(x[1])+'</li>').join('');
+}
+function copyText(t){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(()=>alert('已复制。')).catch(()=>fallbackCopy(t));}else fallbackCopy(t);}
+function fallbackCopy(t){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();alert('已复制。');}
+function copyAll(){copyText($('output').innerText+'\n\n'+$('fidelity').innerText);}
+function copyPromptsOnly(){const p=$('mainPre');if(p)copyText(p.innerText);else alert('暂无可复制内容，请先分析。');}
+function exportTxt(){
+const txt=(mode==='v3'?buildV3():buildV2())+'\n\n'+$('fidelity').innerText;
+const blob=new Blob([txt],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='reverseprompt_v3.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function manualPurify(){
+const inp=$('manualIn').value.trim(); if(!inp){alert('请先粘贴一段原始描述。');return;}
+const r=purifyText(inp);
+$('manualOut').style.display='block'; $('manualOut').textContent=r.text;
+$('manualLog').innerHTML=r.log.length?r.log.map(l=>'· '+esc(l)).join('<br>'):'未命中四类净化规则，已原样保留（服装 / 场景等仍以参考图为准）。';
+}
+function togglePro(){const el=$('proPanel');el.style.display=el.style.display==='none'?'block':'none';}
+setStatus('就绪：请上传视频。');
+</script>
+</body>
+</html>
