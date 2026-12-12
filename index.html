@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>反推净化器 ReversePrompt v3.0 — 视频动作分析与净化提示词工作台</title>
+<title>反推净化器 ReversePrompt v3.2 — 视频/图片反推与净化提示词工作台</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2330;--border:#2d333b;--text:#e6edf3;--muted:#8b949e;--accent:#2f81f7;--accent2:#3fb950;--warn:#d29922;--danger:#f85149;--mono:ui-monospace,'SF Mono',Consolas,monospace}
@@ -77,18 +77,52 @@ pre{white-space:pre-wrap;word-break:break-word;background:#010409;border:1px sol
 .mobilenav{display:flex}
 .col{display:none}.col.show{display:block}
 }
+.warnbar{background:#3a2d04;border:1px solid var(--warn);color:#f0c75e;border-radius:8px;padding:10px;margin-top:10px;font-size:13px}
+.danger{color:var(--danger);font-weight:700}
+.fieldgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fieldgrid label{font-size:12px;color:var(--muted)}
+.fieldgrid textarea{width:100%;margin-top:4px;padding:7px;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--text);font-size:12px}
+pre[contenteditable]{outline:none}pre[contenteditable]:focus{border-color:var(--accent)}
+.segtabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.segtabs button{padding:6px 10px;border-radius:7px;border:1px solid var(--border);background:var(--panel2);color:var(--text);cursor:pointer;font-size:12px}
+.segtabs button.active{background:var(--accent);color:#fff}
+.slotgroup{border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:10px}
+.slot{margin-top:10px}.slot label{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.slot textarea{width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--text);font-size:13px}
+.risk{color:var(--danger);font-weight:700;background:rgba(248,81,73,.15);padding:0 2px;border-radius:3px}
+.fusionlayout{display:grid;grid-template-columns:340px 1fr 420px;gap:1px;background:var(--border);min-height:calc(100vh - 70px)}
+.imgprev{width:100%;border-radius:10px;margin-top:8px;display:block}
+@media(max-width:1024px){.fusionlayout{grid-template-columns:1fr}.fieldgrid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <header>
-<div><h1>反推净化器 <span>ReversePrompt v3.0</span></h1><p>丢入一段参考视频，输出可直接用于生成的净化提示词与动作脚本。人物 / 服装 / 场景交给参考图，文字只写机位、动作、光线、参数。视频只在本地浏览器处理，不上传任何数据。</p></div>
-<div class="mode-switch"><span class="badge">本地运行 · 无服务器</span><button id="modeV3" class="active" onclick="setMode('v3')">动作脚本 v3.0</button><button id="modeV2" onclick="setMode('v2')">净化提示词 v2.0</button><button onclick="togglePro()" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-size:12px">升级到 Pro</button></div>
+<div><h1>反推净化器 <span>ReversePrompt v3.2</span></h1><p>丢入参考视频或图片，输出可直接用于生成的净化提示词、动作脚本与融合结果。人物 / 服装 / 场景交给参考图，文字只写机位、动作、光线、参数。视频只在本地浏览器处理，不上传任何数据。</p></div>
+<div class="mode-switch"><button id="navReverse" class="active" onclick="setAppView('reverse')">反推净化器</button><button id="navFusion" onclick="setAppView('fusion')">融合器</button><span class="badge">本地运行 · 无服务器</span><button id="modeV3" class="active" onclick="setMode('v3')">动作脚本</button><button id="modeV2" onclick="setMode('v2')">净化提示词 v2.0</button><button onclick="togglePro()" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-size:12px">升级到 Pro</button></div>
 </header>
 <div id="proPanel" style="display:none;padding:14px 20px;border-bottom:1px solid var(--border);background:var(--panel);font-size:13px;color:var(--muted)"><b style="color:var(--text)">Pro 版（付费）</b>：批量处理多个视频、自定义净化规则与预设模板库、更长视频与更高清关键帧导出、批量导出与工程保存 / 历史同步、优先更新与支持。价格：国内 ¥38 / 海外 $5。<br>Pro 购买：国内走爱发电 ¥38，海外走 Gumroad $5，链接待补充。免费版全部功能不受影响，可继续免费使用。</div>
+<div id="fusionView" style="display:none"></div>
 <nav class="mobilenav"><button class="active" onclick="showCol(0,this)">输入</button><button onclick="showCol(1,this)">帧池 / 运动</button><button onclick="showCol(2,this)">输出</button></nav>
-<div class="layout">
+<div class="layout" id="mainLayout">
 <section class="col show" id="col0">
 <h2>① 输入区</h2>
+<div class="tabs" style="margin-top:10px"><button id="tabVideoMode" class="active" onclick="setInputMode('video')">视频模式</button><button id="tabImageMode" onclick="setInputMode('image')">图片模式</button></div>
+<div id="imagePanel" style="display:none">
+<div class="drop" id="imgDrop" onclick="document.getElementById('imgFile').click()"><div style="font-size:28px">⬆</div><div>拖入参考图片，最多 6 张</div><div style="font-size:12px;margin-top:6px">jpg / png / webp · 单张上限 20MB · 本地处理，不上传</div>
+<input type="file" id="imgFile" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple onchange="onImages(this.files)"></div>
+<div class="meta" id="imgMeta">尚未选择图片。</div>
+<div id="imgPreview"></div>
+<div class="row">
+<button class="btn" onclick="imgCropSubject()">裁切主体</button>
+<button class="btn" onclick="imgAsReference()">当作参考图</button>
+<button class="btn" onclick="imgSimilar()">生成相似图</button>
+<button class="btn" onclick="imgExtractPose()">抽出姿态</button>
+<button class="btn" onclick="imgCopyPath()">复制文件路径</button>
+</div>
+<div id="imgCropOut"></div>
+<div class="note">图片流水线：① 解码与尺寸归一 ② 主体识别 ③ 静态构图分析（camera / pose / env / light / color / sensor / defects）④ 融合输出。静态版无服务器视觉模型，机位、光线、pose 为规则估算，需手动核对，字段均可编辑。</div>
+</div>
+
 <div class="drop" id="drop" onclick="document.getElementById('file').click()">
 <div style="font-size:28px">⬆</div><div>拖入视频，或点击选择</div><div style="font-size:12px;margin-top:6px">支持 mp4 / mov / webm · 上限 200MB · 本地解码，不上传</div>
 <input type="file" id="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" onchange="onFile(this.files[0])">
@@ -96,23 +130,23 @@ pre{white-space:pre-wrap;word-break:break-word;background:#010409;border:1px sol
 <video id="video" controls playsinline></video>
 <div class="meta" id="meta">尚未选择视频。</div>
 <div class="row"><button class="btn primary" id="btnAnalyze" onclick="startAnalysis(false)" disabled>开始分析</button><button class="btn" id="btnFrames" onclick="startAnalysis(true)" disabled>仅抽帧</button></div>
-<label class="field">切镜容差（帧间差分阈值，越大越不容易切分）<input type="range" id="tolerance" min="5" max="80" value="25" oninput="document.getElementById('tolVal').textContent=this.value"><span id="tolVal">25</span></label>
+<label class="field" id="toleranceWrap">切镜容差（帧间差分阈值，越大越不容易切分）<input type="range" id="tolerance" min="5" max="80" value="25" oninput="document.getElementById('tolVal').textContent=this.value"><span id="tolVal">25</span></label>
 <label class="field">画幅<select id="aspect"><option value="9:16">9:16 竖屏</option><option value="16:9">16:9 横屏</option><option value="1:1">1:1 方形</option></select></label>
-<label class="field">帧率<select id="fpsOut"><option value="24">24fps</option><option value="25">25fps</option><option value="30">30fps</option></select></label>
-<label class="field"><input type="checkbox" id="isDepth" style="width:auto"> 这是深度图 / 灰阶视频（走灰度管线）</label>
-<label class="field"><input type="checkbox" id="danceMode" style="width:auto"> 舞蹈模式（节拍与循环识别，基于强度曲线估算）</label>
+<label class="field" id="fpsWrap">帧率<select id="fpsOut"><option value="24">24fps</option><option value="25">25fps</option><option value="30">30fps</option></select></label>
+<label class="field" id="depthWrap"><input type="checkbox" id="isDepth" style="width:auto"> 这是深度图 / 灰阶视频（走灰度管线）</label>
+<label class="field" id="danceWrap"><input type="checkbox" id="danceMode" style="width:auto"> 舞蹈模式（节拍与循环识别，基于强度曲线估算）</label>
 <div class="progress"><i id="bar"></i></div><div class="status" id="status">就绪。</div>
 <div class="note">提示：大文件需要浏览器本地逐帧解码，20 秒视频通常在 10–30 秒内完成。分析中请不要关闭页面。Chrome / Edge 兼容性最好。</div>
-<h3>关键姿态（爆发段峰值帧）</h3>
-<div id="keyPoses" class="meta">分析后显示：时间戳、包围盒 x/y/w/h %、质心、前景面积，自动进入参考帧池。</div>
+<div id="keyPosesWrap"><h3>关键姿态（爆发段峰值帧）</h3>
+<div id="keyPoses" class="meta">分析后显示：时间戳、包围盒 x/y/w/h %、质心、前景面积，自动进入参考帧池。</div></div>
 </section>
 <section class="col" id="col1">
 <h2>② 参考图区 · 运动分析</h2>
-<div class="tabs"><button class="active" onclick="switchPool('analysis',this)">分析帧池</button><button onclick="switchPool('reference',this)">参考帧池</button><button onclick="switchPool('shots',this)">分镜头</button></div>
+<div id="poolsWrap"><div class="tabs"><button class="active" onclick="switchPool('analysis',this)">分析帧池</button><button onclick="switchPool('reference',this)">参考帧池</button><button onclick="switchPool('shots',this)">分镜头</button></div>
 <div id="poolAnalysis" class="pool analysis"><h4>分析帧池 <span class="tag">仅用于分析</span></h4><div style="font-size:12px;color:var(--muted)">每 0.5 秒抽 1 帧，仅供内部计算，不展示给生成模型，不参与任何生成请求。只读。</div><div class="grid" id="analysisGrid"></div></div>
 <div id="poolReference" class="pool reference" style="display:none"><h4>参考帧池 <span class="tag">用于生成</span></h4><div style="font-size:12px;color:var(--muted)">自动推荐首帧 + 运动峰值帧 + 末帧，共 2–3 张。只有这些帧会作为生成参考图，可手动勾选增减。</div><div class="grid" id="referenceGrid"></div></div>
 <div id="poolShots" style="display:none"><h4 style="margin-top:6px">分镜头关键帧</h4><div style="font-size:12px;color:var(--muted)">每镜头抽首帧、转折帧、末帧，1280 宽、保持原始比例。点击图片跳转时间点。</div><div class="grid" id="shotGrid"></div></div>
-<h3>运动分析区</h3>
+</div><h3>运动分析区</h3>
 <div class="chart-label">运动强度 0–100（前景像素差均值归一化）· 点击跳转时间点</div><canvas class="chart" id="chartIntensity" width="800" height="110"></canvas>
 <div class="chart-label">主体位移 — 质心 x / y 占画面百分比</div><canvas class="chart" id="chartCentroid" width="800" height="110"></canvas>
 <div class="chart-label">前景面积 %（肢体展开 / 收拢）</div><canvas class="chart" id="chartArea" width="800" height="110"></canvas>
@@ -126,6 +160,42 @@ pre{white-space:pre-wrap;word-break:break-word;background:#010409;border:1px sol
 <div class="row"><button class="btn green" onclick="copyAll()">复制全部</button><button class="btn" onclick="exportTxt()">导出 TXT</button><button class="btn" onclick="copyPromptsOnly()">复制提示词</button></div>
 <div id="overview"></div>
 <div id="output"></div>
+<div id="fusionPanel" class="card">
+<h4>融合面板（v3.1 融合引擎 + 切分控制）</h4>
+<div class="row" style="align-items:flex-end">
+<label class="field" style="flex:1;min-width:130px">切分方式<select id="splitMethod" onchange="refreshSplit()"><option value="smart">智能分段</option><option value="eq2">等分 2 段</option><option value="eq3">等分 3 段</option><option value="eq4">等分 4 段</option><option value="full">全段（不切分）</option><option value="custom">自定义</option></select></label>
+<label class="field" style="flex:1;min-width:150px">目标段<select id="splitTarget" onchange="applySplitTarget()"></select></label>
+</div>
+<div class="row" id="customRange" style="display:none">
+<label class="field" style="flex:1">起始（秒）<input type="number" id="customStart" step="0.1" min="0" value="0" onchange="refreshSplit()"></label>
+<label class="field" style="flex:1">结束（秒）<input type="number" id="customEnd" step="0.1" min="0" value="7.5" onchange="refreshSplit()"></label>
+</div>
+<div class="row" id="splitQuick">
+<button class="btn" onclick="quickSplit('full',0)">全段</button>
+<button class="btn" onclick="quickSplit('eq2',0)">对半·前段</button>
+<button class="btn" onclick="quickSplit('eq2',1)">对半·后段</button>
+<button class="btn" onclick="quickSplit('eq3',0)">三等分·首段</button>
+<button class="btn" onclick="quickSplit('eq3',2)">三等分·末段</button>
+</div>
+<div id="splitWarn"></div>
+<div class="row" id="moduleSwitches">
+<label><input type="checkbox" id="modMotion" checked onchange="runFusePanel()"> 动作脚本</label>
+<label><input type="checkbox" id="modScene" checked onchange="runFusePanel()"> 场景质感</label>
+<label><input type="checkbox" id="modAnchor" checked onchange="runFusePanel()"> 参考锚定</label>
+<label><input type="checkbox" id="modDefects" checked onchange="runFusePanel()"> 影像瑕疵</label>
+<label><input type="checkbox" id="modTexture" checked onchange="runFusePanel()"> 质感</label>
+<label class="field" style="margin:0">字数档位<select id="fuseTier" onchange="runFusePanel()"><option value="300">精简 300</option><option value="420" selected>标准 420</option><option value="560">完整 560</option></select></label>
+</div>
+<div class="fieldgrid" id="fuseFields"></div>
+<h3>七项影像瑕疵强度</h3>
+<div id="defectSliders"></div>
+<div class="row"><button class="btn primary" onclick="runFusePanel(true)">融合并复制</button><button class="btn" onclick="copyText(document.getElementById('fuseResult').innerText)">复制融合结果</button></div>
+<div id="fuseWarn"></div>
+<pre id="fuseResult" contenteditable="true" oninput="fuseEdited()"></pre>
+<div class="log" id="fuseRecords"></div>
+</div>
+<div id="imageOutput"></div>
+
 <h3>保真度评分</h3>
 <div id="fidelity"><p style="color:var(--muted);font-size:13px">分析后计算。明确说明：本分为启发式估算分（非生成比对），不模拟生成、不与生成图逐像素比对。</p></div>
 <h3>自检清单</h3><ul class="check" id="selfcheck"><li>等待分析完成。</li></ul>
@@ -215,7 +285,7 @@ async function startAnalysis(framesOnly){
       if(count>20){cx=sx/count/s.w*100;cy=sy/count/s.h*100;bbox={x:minX/s.w*100,y:minY/s.h*100,w:(maxX-minX)/s.w*100,h:(maxY-minY)/s.h*100};}
       if(count<20&&diffSum>0)intensity=clamp(diffSum/total*8,0,100);
     }
-    dense.push({t,intensity,cx,cy,area,bbox,kelvin:kelvinFromRGB(s.avgR,s.avgG,s.avgB)});
+    dense.push({t,intensity,cx,cy,area,bbox,kelvin:kelvinFromRGB(s.avgR,s.avgG,s.avgB),avgR:s.avgR,avgG:s.avgG,avgB:s.avgB});
     prevGray=s.gray;
     if(i%15===0){setBar(2+(i/Math.max(1,n))*55);setStatus('密集抽帧 '+i+'/'+n+'（15fps · 160px）…');await new Promise(r=>setTimeout(r,0));}
   }
@@ -457,7 +527,7 @@ function copyAll(){copyText($('output').innerText+'\n\n'+$('fidelity').innerText
 function copyPromptsOnly(){const p=$('mainPre');if(p)copyText(p.innerText);else alert('暂无可复制内容，请先分析。');}
 function exportTxt(){
 const txt=(mode==='v3'?buildV3():buildV2())+'\n\n'+$('fidelity').innerText;
-const blob=new Blob([txt],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='reverseprompt_v3.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+const blob=new Blob([txt],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='reverseprompt_v3.2.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 function manualPurify(){
 const inp=$('manualIn').value.trim(); if(!inp){alert('请先粘贴一段原始描述。');return;}
@@ -466,7 +536,537 @@ $('manualOut').style.display='block'; $('manualOut').textContent=r.text;
 $('manualLog').innerHTML=r.log.length?r.log.map(l=>'· '+esc(l)).join('<br>'):'未命中四类净化规则，已原样保留（服装 / 场景等仍以参考图为准）。';
 }
 function togglePro(){const el=$('proPanel');el.style.display=el.style.display==='none'?'block':'none';}
-setStatus('就绪：请上传视频。');
+// ===== v3.1/v3.2 规则估算与融合引擎（纯前端，无服务器视觉模型）=====
+let inputMode='video', appView='reverse', imageItems=[], imageContract=null, imageUse='A', splitIntervalsCache=[], fuseContractState=null;
+const DEFECT_KEYS=['distortion','vignette','dispersion','noise','highlight','motionblur','compress'];
+const DEFECT_LABELS={distortion:'畸变',vignette:'暗角',dispersion:'色散',noise:'暗部噪点',highlight:'高光溢出',motionblur:'分层模糊',compress:'压缩痕迹'};
+const LEVEL_NAMES=['无','弱','中','强'];
+function ruleCamera(bboxH,centerY){
+let shot,height,level;
+if(bboxH>0.85){shot='近景';height='与视平线齐平';level='眼平';}
+else if(bboxH>=0.50){shot='中景';height='约 1.3m 高';level='胸平';}
+else{shot='全景';height='约 2.0m 高';level='腰平';}
+let angle,angleDeg;
+if(centerY>55){angle='俯拍';angleDeg='俯 20 度';}
+else if(centerY<45){angle='仰拍';angleDeg='仰 15 度';}
+else{angle='平视';angleDeg='平视 0 度';}
+return {shot,height,level,angle,angleDeg,text:angle+'，手机竖拍，机位'+height+'，'+shot+'，'+angleDeg+'，固定机位轻微手持呼吸感（机位为规则估算，建议手动核对）'};
+}
+function ruleLight(r,g,b){
+if(r-b>18)return {kelvin:3200,text:'主光自上方 45 度，3200K 暖光，软硬比 6:4，衰减明显（光线为规则估算）'};
+if(b-r>18)return {kelvin:6500,text:'主光自后侧方，6500K 冷光，后侧补光，软硬比 7:3（光线为规则估算）'};
+return {kelvin:4500,text:'主光自正前方，4500K 中性光，软硬比 6:4（光线为规则估算）'};
+}
+function normalizeDefects(d){
+const out={}; DEFECT_KEYS.forEach(k=>{let v=(d&&d[k])||0; if(typeof v==='string')v=Math.max(0,LEVEL_NAMES.indexOf(v)); out[k]=clamp(Math.round(v),0,3);});
+if(DEFECT_KEYS.every(k=>out[k]===0)){out.noise=1;out.vignette=1;out.motionblur=1;}
+return out;
+}
+function defectsLine(d){const n=normalizeDefects(d);return DEFECT_KEYS.map(k=>DEFECT_LABELS[k]+' '+LEVEL_NAMES[n[k]]).join(' · ');}
+function dedupeText(t){
+if(!t)return '';
+let seenAnchor=false,seenShallow=false;
+return String(t).split('\n').map(line=>{
+if(line.includes('以参考图为准')){if(seenAnchor)return '';seenAnchor=true;}
+if(line.includes('浅景深')){if(seenShallow)line=line.replace(/浅景深[，、]?/g,'');else seenShallow=true;}
+return line;
+}).filter((l,i,a)=>l.trim()!==''|| (a[i-1]&&a[i-1].trim()!=='')).join('\n').trim();
+}
+function dropClause(text,keywords){
+const parts=String(text||'').split(/[；;]/);
+const kept=parts.filter(p=>!keywords.some(k=>p.includes(k)));
+return kept.length<parts.length?kept.join('；'):null;
+}
+function fuseContract(c,tier,modules){
+tier=tier||420; modules=modules||{motion:true,scene:true,anchor:true,defects:true,texture:true};
+const f=Object.assign({},c); const trimLog=[]; const arbitration=[];
+if(modules.motion&&!modules.scene&&!modules.anchor&&!modules.defects&&!modules.texture){
+const txt=f.v3text||[f.meta,f.motion&&f.motion.main,f.motion&&f.motion.keys?f.motion.keys.map(k=>'第 '+k.t+'s：'+k.desc).join('\n'):''].filter(Boolean).join('\n');
+return {text:txt,count:txt.length,trimLog,arbitration:['只勾动作脚本：与 v3.0 输出一致']};
+}
+if(f.cameraFromMotion&&f.cameraFromScene&&f.cameraFromMotion!==f.cameraFromScene)arbitration.push('camera 采用动作脚本');
+if(f.lightFromScene&&f.lightFromMotion&&f.lightFromScene!==f.lightFromMotion){f.light=f.lightFromScene;arbitration.push('light 采用场景质感');}
+if(f.userDuration!=null)arbitration.push('duration 采用用户设置 '+f.userDuration+'s');
+arbitration.push('texture 风格词采用净化结果');
+const isImage=f.mode==='image';
+function assemble(){
+const lines=[];
+if(f.meta)lines.push(f.meta);
+if(modules.anchor&&f.anchor)lines.push('【参考锚定】'+f.anchor);
+if(modules.scene){
+if(f.env)lines.push('【环境】'+f.env);
+if(f.lens)lines.push('【镜头】'+f.lens);
+if(f.light)lines.push('【光】'+f.light);
+if(f.color)lines.push('【色】'+f.color);
+if(f.sensor)lines.push('【传感器】'+f.sensor);
+}else if(f.light&&modules.motion){lines.push('【光】'+f.light);}
+if(modules.defects&&f.defects)lines.push('【影像瑕疵】'+(typeof f.defects==='string'?f.defects:defectsLine(f.defects)));
+if(isImage){
+if(f.pose)lines.push('【姿态】'+f.pose);
+}else if(modules.motion&&f.motion){
+if(f.motion.main)lines.push('【动作主线】'+f.motion.main);
+if(f.motion.keys&&f.motion.keys.length)lines.push(f.motion.keys.map(k=>' 第 '+k.t+'s：'+k.desc).join('\n'));
+}
+if(modules.texture&&f.texture)lines.push('【质感】'+f.texture);
+return dedupeText(lines.join('\n'));
+}
+let text=assemble();
+const steps=[
+['env',t=>dropClause(t,['材质','次要']),'删 env 次要材质细节'],
+['color',t=>dropClause(t,['饱和']),'删 color 饱和分布'],
+['lens',t=>dropClause(t,['焦外','散景']),'删 lens 焦外描述'],
+['sensor',t=>dropClause(t,['快门']),'删 sensor 快门估值'],
+['env',()=>'以参考图为准','删 env 整句，保留以参考图为准'],
+];
+for(const [key,fn,label] of steps){
+if(text.length<=tier)break;
+if(!f[key])continue;
+const nv=fn(f[key]);
+if(nv!=null&&nv!==f[key]){f[key]=nv;trimLog.push(label);text=assemble();}
+}
+// 仍超限：逐行缩减 keys/env，永不删 defects 与 light
+while(text.length>tier&&f.motion&&f.motion.keys&&f.motion.keys.length>1){
+f.motion=Object.assign({},f.motion,{keys:f.motion.keys.slice(0,-1)});trimLog.push('缩减关键节点');text=assemble();
+}
+if(text.length>tier&&f.env&&f.env!=='以参考图为准'){f.env='以参考图为准';trimLog.push('删 env 整句，保留以参考图为准');text=assemble();}
+const fallback=[['sensor','删 sensor 整句'],['color','删 color 整句'],['lens','删 lens 整句']];
+for(const [key,label] of fallback){if(text.length<=tier)break;if(f[key]){f[key]='';trimLog.push(label);text=assemble();}}
+if(text.length>tier&&f.anchor&&f.anchor.length>30){f.anchor='人物、服装、场景一律以参考图为准，不新增不替换。';trimLog.push('缩短参考锚定');text=assemble();}
+if(text.length>tier&&f.meta){f.meta=f.meta.replace(/（机位为规则估算，建议手动核对）/,'').replace(/，固定机位轻微手持呼吸感/,'');trimLog.push('缩短 meta');text=assemble();}
+if(text.length>tier&&f.texture){f.texture='浅景深，胶片颗粒';trimLog.push('缩短质感');text=assemble();}
+return {text,count:text.length,trimLog,arbitration};
+}
+function splitIntervals(method,total,custom,smart){
+total=+total||0; const r1=v=>Math.round(v*10)/10;
+if(method==='full')return [{start:0,end:r1(total),label:'全段 (0.0–'+total.toFixed(1)+'s)'}];
+if(method==='custom'){const a=clamp(+custom.start||0,0,total),b=clamp(+custom.end||0,0,total);return [{start:r1(a),end:r1(b),label:'自定义 ('+a.toFixed(1)+'–'+b.toFixed(1)+'s)'}];}
+const n={eq2:2,eq3:3,eq4:4}[method];
+if(n){const out=[];for(let i=0;i<n;i++){const a=r1(total*i/n),b=i===n-1?r1(total):r1(total*(i+1)/n);out.push({start:a,end:b,label:'第 '+(i+1)+' 段 ('+a.toFixed(1)+'–'+b.toFixed(1)+'s)'});}return out;}
+if(smart&&smart.length)return smart.map((s,i)=>({start:r1(s.start),end:r1(s.end),label:'第 '+(i+1)+' 段 ('+s.start.toFixed(1)+'–'+s.end.toFixed(1)+'s)'}));
+return [{start:0,end:r1(total),label:'全段 (0.0–'+total.toFixed(1)+'s)'}];
+}
+function offsetKeys(keys,start,end){
+const out=[];
+(keys||[]).forEach(k=>{
+const m=String(k.t).match(/([\d.]+)\s*[–-]\s*([\d.]+)/); if(!m)return;
+const a=parseFloat(m[1]),b=parseFloat(m[2]);
+if(b<=start||a>=end)return;
+const na=Math.max(0,a-start),nb=Math.min(end,b)-start;
+out.push({t:na.toFixed(1)+'–'+nb.toFixed(1),desc:k.desc});
+});
+// 相同时间节点合并
+const seen={};return out.filter(k=>{if(seen[k.t])return false;seen[k.t]=1;return true;});
+}
+const RISK_WORDS={
+'服装单品':['比基尼','泳装','内衣','丝袜','短裙','紧身衣','吊带','露肩'],
+'身体部位':['胸','腰','臀','锁骨','大腿','小腹'],
+'情绪神态':['性感','妖娆','撩人','妩媚','诱惑','迷离','挑逗','慵懒','魅惑'],
+'场景氛围':['夜店','包厢','私密空间','暧昧','情调','香艳']};
+function riskScan(text){
+const hits=[];Object.keys(RISK_WORDS).forEach(cat=>RISK_WORDS[cat].forEach(w=>{let i=0;while((i=String(text).indexOf(w,i))>=0){hits.push({word:w,cat,index:i});i+=w.length;}}));
+return hits.sort((a,b)=>a.index-b.index);
+}
+const SLOT_DEFS=[
+['meta','meta 参数','A 参数与锚定'],['anchor','anchor 参考锚定','A 参数与锚定'],['texture','texture 质感','A 参数与锚定'],
+['env','env 环境','B 视觉质感'],['lens','lens 镜头','B 视觉质感'],['light','light 光线','B 视觉质感'],['color','color 色彩','B 视觉质感'],['sensor','sensor 传感器','B 视觉质感'],['defects','defects 影像瑕疵','B 视觉质感'],
+['motion','motion 动作主线','C 动作'],['keys','keys 关键节点','C 动作'],['pose','pose 静态姿态','C 动作']];
+const SLOT_KEYWORDS={
+meta:['9:16','16:9','1:1','fps','机位','平视','俯拍','仰拍'],
+anchor:['以参考图为准','不新增','不替换','不美化','参考锚定'],
+defects:['畸变','暗角','色散','暗部噪点','高光溢出','分层模糊','压缩痕迹'],
+light:['主光','色温','3200K','4500K','6500K','补光','硬光','软光'],
+lens:['mm','等效','f/','焦段','桶形','枕形','边缘锐度'],
+color:['白平衡','对比','饱和','肤色','色调'],
+sensor:['噪点','颗粒','动态范围','压缩','快门','高感'],
+env:['前景','中景','背景','空间','地面','墙面','纵深'],
+pose:['头部','骨盆','肘部','重心落于','支撑腿','膝关节','转体'],
+motion:['重心','转体','动作','强度均值','爆发段','连贯'],
+keys:['第 ','s：','s:'],
+texture:['浅景深','深景深','胶片颗粒','写实摄影','手机直出']};
+function classifyBlock(block){
+let best=null,bestScore=0;
+const order=['meta','anchor','defects','light','lens','color','sensor','env','pose','motion','keys','texture'];
+order.forEach(slot=>{
+let hits=0;(SLOT_KEYWORDS[slot]||[]).forEach(k=>{if(block.includes(k))hits++;});
+if(slot==='keys'&&/第\s*[\d.]+\s*[–-]/.test(block))hits+=3;
+const score=hits/Math.max(1,block.length)*100+hits;
+if(hits&&score>bestScore){bestScore=score;best=slot;}
+});
+return best;
+}
+function parseSlots(text){
+const blocks=String(text||'').split(/\n\s*\n|\n/).map(s=>s.trim()).filter(Boolean);
+const slots={},unrecognized=[];
+blocks.forEach(b=>{
+const clean=b.replace(/^【[^】]+】/,'').trim();
+const slot=classifyBlock(clean);
+if(!slot){unrecognized.push(b);return;}
+if(!slots[slot])slots[slot]=[];
+clean.split(/[。；;]/).map(s=>s.trim()).filter(Boolean).forEach(s=>{if(!slots[slot].includes(s))slots[slot].push(s);});
+});
+const out={};Object.keys(slots).forEach(k=>out[k]=slots[k].join(k==='keys'?'\n':'；'));
+return {slots:out,unrecognized,blocks:blocks.length};
+}
+function gridFromLines(colLines,rowLines){
+const cols=(colLines||[]).length+1,rows=(rowLines||[]).length+1;
+return {cols,rows,count:cols*rows,multi:cols*rows>1,
+suggestion:cols*rows>1?('建议切 '+cols*rows+' 张（'+cols+' 列 × '+rows+' 行），每张范围按分隔线均分后分别处理'):''};
+}
+function imageUseText(contract,tier,use){
+const base=fuseContract(contract,tier,{motion:true,scene:true,anchor:true,defects:true,texture:true});
+if(use==='C'){
+const name=(contract.filename||'image').replace(/\.[^.]+$/,'');
+return {text:'角色 '+name+'：发型以参考图为准（规则估算，请手动核对），体型以参考图为准（规则估算，请手动核对），参考图 '+(contract.filename||'image'),count:0,trimLog:[],arbitration:[]};
+}
+if(use==='B'){
+const t=base.text+'\n本图为视频起始帧，第 0 秒画面与参考图完全一致，后续动作见下方时间轴。\n【动作时间轴】\n  第 0.0–1.0s：（手填或从视频模式导入）';
+return {text:t,count:t.length,trimLog:base.trimLog,arbitration:base.arbitration};
+}
+const t=base.text+'\n保持参考图中的人物姿态与构图，仅按上述参数调整视觉质感。';
+return {text:t,count:t.length,trimLog:base.trimLog,arbitration:base.arbitration};
+}
+// ===== 覆盖机位/光线/质感为规则兜底 =====
+function avgBBox(a,b){const w=dense.filter(d=>d.t>=a&&d.t<b&&d.bbox&&d.bbox.h>0);if(!w.length)return{h:0.6,cy:50,cx:50,area:20};return{h:w.reduce((s,d)=>s+d.bbox.h,0)/w.length/100,cy:w.reduce((s,d)=>s+d.cy,0)/w.length,cx:w.reduce((s,d)=>s+d.cx,0)/w.length,area:w.reduce((s,d)=>s+d.area,0)/w.length};}
+function avgRGB(a,b){const w=dense.filter(d=>d.t>=a&&d.t<b&&d.avgR!=null);if(!w.length)return{r:128,g:128,b:128};return{r:w.reduce((s,d)=>s+d.avgR,0)/w.length,g:w.reduce((s,d)=>s+d.avgG,0)/w.length,b:w.reduce((s,d)=>s+d.avgB,0)/w.length};}
+function cameraLine(){const bb=avgBBox(0,duration||1);return ruleCamera(bb.h,bb.cy).text;}
+function lightLine(){const c=avgRGB(0,duration||1);return ruleLight(c.r,c.g,c.b).text;}
+function textureLine(){return '浅景深，背景虚化，胶片颗粒，写实摄影';}
+function estimateLightCamera(){const c=avgRGB(0,duration||1);const l=ruleLight(c.r,c.g,c.b);lighting={azimuth:45,kelvin:l.kelvin,hardSoft:'软硬比 6:4'};const bb=avgBBox(0,duration||1);cameraEst={height:bb.h>0.85?160:bb.h>=0.5?130:200,angle:bb.cy>55?-20:bb.cy<45?15:0,move:'固定机位'};}
+function sceneFields(a,b){
+const bb=avgBBox(a,b),c=avgRGB(a,b),l=ruleLight(c.r,c.g,c.b),cam=ruleCamera(bb.h,bb.cy);
+const mean=meanIn(a,b);
+const defects=normalizeDefects({distortion:1,vignette:1,dispersion:0,noise:c.r+c.g+c.b<300?2:1,highlight:1,motionblur:mean>50?2:1,compress:1});
+return {
+env:'前景为画面下部区域，中景为主体所在平面，背景为后部空间；材质细节以参考图为准，空间纵深中等（规则估算）',
+lens:'手机主摄 '+(bb.h>0.85?'26':bb.h>=0.5?'24':'18')+'mm 等效，f/1.8，轻微桶形畸变，边缘锐度中等；焦外散景圆形（规则估算）',
+light:l.text,
+color:'白平衡约 '+l.kelvin+'K，中对比，暗部保留细节；饱和分布以参考图为准，肤色还原自然（规则估算）',
+sensor:'暗部轻微颗粒噪点，动态范围中等，压缩轻微；快门约 '+(mean>50?'1/60s':'1/125s')+'（规则估算）',
+defects,camera:cam.text,kelvin:l.kelvin};
+}
+function contractForInterval(a,b){
+const aspect=$('aspect')?$('aspect').value:'9:16',fps=$('fpsOut')?$('fpsOut').value:'24';
+const sc=sceneFields(a,b);const mean=meanIn(a,b);
+const keys=[];
+const seg={start:a,end:b};
+translateSegment(seg).split('\n').forEach(line=>{
+const m=line.match(/第\s*([\d.]+)–([\d.]+)s：(.*)/);
+if(m)keys.push({t:(parseFloat(m[1])-a).toFixed(1)+'–'+(parseFloat(m[2])-a).toFixed(1),desc:m[3]});
+});
+return {mode:'video',
+meta:aspect+', '+(b-a).toFixed(1)+'s, '+fps+'fps, '+sc.camera,
+anchor:'人物外观、发型、服装、鞋履、场景布置、光线色温一律以参考图为准，不新增、不替换、不美化任何元素。',
+env:sc.env,lens:sc.lens,light:sc.light,color:sc.color,sensor:sc.sensor,defects:sc.defects,
+motion:{main:typeOf(mean)+'，强度均值 '+mean.toFixed(0)+'（'+(mean>66?'强':mean>=33?'中':'低')+'）',keys},
+texture:textureLine(),userDuration:+(b-a).toFixed(1),
+cameraFromMotion:sc.camera,cameraFromScene:sc.camera,lightFromScene:sc.light,lightFromMotion:sc.light,
+v3text:null};
+}
+function segmentV3Text(s,i){
+const aspect=$('aspect').value,fps=$('fpsOut').value,dur=Math.min(5,s.end-s.start);
+let out='段 '+(i+1)+'｜'+s.start.toFixed(1)+'–'+s.end.toFixed(1)+'s\n'+aspect+', '+dur.toFixed(1)+'s, '+fps+'fps, '+cameraLine()+'\n\n'+refAnchor()+'\n\n'+translateSegment(s)+'\n\n平均动作周期 '+avgCycle().toFixed(1)+' 秒\n'+lightLine()+'\n'+textureLine();
+if(s.still)out+='\n本段为静态段（>2 秒），建议用定帧 + 缓慢推镜延展，不单独生成。';
+if(s.splitNote)out+='\n'+s.splitNote+'。';
+return out;
+}
+// ===== 输出区：段卡片三页签，单段失败只降级该段 =====
+function renderOutput(){
+const ov=$('overview'),out=$('output');if(!ov||!out)return;
+if(mode==='v2'||!segments.length){
+const txt=mode==='v3'?buildV3():buildV2();
+ov.innerHTML='';
+out.innerHTML='<div class="card"><h4>'+(mode==='v3'?'动作脚本 v3.0':'净化提示词 v2.0')+'</h4><pre id="mainPre" contenteditable="true" oninput="renderSelfcheck(this.innerText)">'+esc(txt)+'</pre><div class="row"><button class="btn" onclick="copyText(document.getElementById(\'mainPre\').innerText)">复制提示词</button></div></div>';
+return;
+}
+const effDur=segments.filter(s=>s.type!=='静态 / 微动段').reduce((a,s)=>a+(s.end-s.start),0);
+ov.innerHTML='<div class="card"><h4>动作总览</h4><div style="font-size:13px">总时长 '+duration.toFixed(1)+'s · 有效动作 '+effDur.toFixed(1)+'s（占比 '+Math.round(effDur/Math.max(0.1,duration)*100)+'%）· 分段 '+segments.length+' 段 · 参考帧 '+selectedRefs().length+' 张 · 机位/光线/质感为规则估算</div></div>';
+out.innerHTML=segments.map((s,i)=>{
+try{
+const c=contractForInterval(s.start,s.end);c.v3text=segmentV3Text(s,i);
+const fused=fuseContract(c,420,{motion:true,scene:true,anchor:true,defects:true,texture:true});
+const sc=sceneFields(s.start,s.end);
+const sceneTxt='【环境】'+sc.env+'\n【镜头】'+sc.lens+'\n【光】'+sc.light+'\n【色】'+sc.color+'\n【传感器】'+sc.sensor+'\n【影像瑕疵】'+defectsLine(sc.defects);
+return '<div class="card"><h4>段 '+(i+1)+'｜'+s.start.toFixed(1)+'–'+s.end.toFixed(1)+'s · '+s.type+'</h4>'
++'<div class="segtabs"><button onclick="segTab('+i+',\'A\',this)">A 动作脚本</button><button onclick="segTab('+i+',\'B\',this)">B 场景质感</button><button class="active" onclick="segTab('+i+',\'C\',this)">C 融合结果</button></div>'
++'<pre id="segA'+i+'" contenteditable="true" style="display:none" oninput="renderSelfcheck(this.innerText)">'+esc(c.v3text)+'</pre>'
++'<pre id="segB'+i+'" contenteditable="true" style="display:none" oninput="renderSelfcheck(this.innerText)">'+esc(sceneTxt)+'</pre>'
++'<pre id="'+(i===0?'mainPre':'segC'+i)+'" contenteditable="true" oninput="renderSelfcheck(this.innerText)">'+esc(fused.text)+'</pre>'
++'<div class="log">字数 '+fused.count+'/420（标准）'+(fused.trimLog.length?'｜裁剪记录：'+esc(fused.trimLog.join(' → ')):'')+'｜仲裁：'+esc(fused.arbitration.join('；'))+'</div>'
++'<div class="row"><button class="btn" onclick="copyText(this.closest(\'.card\').querySelector(\'pre:not([style*=none])\')?this.closest(\'.card\').querySelectorAll(\'pre\')[2].innerText:\'\')">复制融合结果</button></div></div>';
+}catch(e){
+return '<div class="card"><h4>段 '+(i+1)+'｜已降级 · 规则兜底</h4><pre contenteditable="true">'+esc(segmentV3Text(s,i))+'</pre><div class="log">本段场景分析失败，已降级为规则兜底，不影响其余段。</div></div>';
+}
+}).join('');
+refreshSplit();
+}
+function segTab(i,tab,btn){
+['A','B','C'].forEach(t=>{const el=$(t==='C'&&i===0?'mainPre':'seg'+t+i);if(el)el.style.display=t===tab?'block':'none';});
+btn.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
+}
+function renderSelfcheck(text){
+const txt=text||(segments.length?segmentV3Text(segments[0],0):'');
+const items=[[selectedRefs().length>0||txt.includes('以参考图为准'),'每段都有参考锚定句'],[/第\s*[\d.]/.test(txt)||txt.includes('【姿态】'),'每个动作都有时间参数（图片模式为姿态几何量）'],[txt.includes('机位')||txt.includes('平视')||txt.includes('俯')||txt.includes('仰'),'机位给出高度与角度估值'],[/\d{4}K/.test(txt),'光线只给方向与色温，不写氛围词'],[segments.length>0||inputMode==='image','多镜头已拆段，单段不超过 5 秒']];
+$('selfcheck').innerHTML=items.map(x=>'<li class="'+(x[0]?'ok':'bad')+'">'+esc(x[1])+'</li>').join('');
+}
+// ===== 融合面板 =====
+const FUSE_FIELDS=[['meta','meta'],['anchor','anchor'],['env','env'],['lens','lens'],['light','light'],['color','color'],['sensor','sensor'],['motionMain','motion 动作主线'],['keysText','keys 关键节点'],['texture','texture']];
+function initFusionPanel(){
+const ff=$('fuseFields');if(!ff||ff.dataset.done)return;ff.dataset.done='1';
+ff.innerHTML=FUSE_FIELDS.map(([k,label])=>'<label>'+label+'<textarea id="ff_'+k+'" rows="2" oninput="runFusePanel()"></textarea></label>').join('');
+$('defectSliders').innerHTML=DEFECT_KEYS.map(k=>'<label class="field">'+DEFECT_LABELS[k]+' <span id="dv_'+k+'">弱</span><input type="range" id="df_'+k+'" min="0" max="3" step="1" value="1" oninput="document.getElementById(\'dv_'+k+'\').textContent=[\'无\',\'弱\',\'中\',\'强\'][this.value];runFusePanel()"></label>').join('');
+}
+function currentInterval(){
+const sel=$('splitTarget');const idx=sel?parseInt(sel.value||'0',10):0;
+return splitIntervalsCache[idx]||{start:0,end:duration||0};
+}
+function refreshSplit(){
+initFusionPanel();
+const method=$('splitMethod')?$('splitMethod').value:'smart';
+$('customRange').style.display=method==='custom'?'flex':'none';
+splitIntervalsCache=splitIntervals(method,duration||0,{start:$('customStart').value,end:$('customEnd').value},segments);
+const sel=$('splitTarget');const prev=sel.value;
+sel.innerHTML=splitIntervalsCache.map((iv,i)=>{
+const d=iv.end-iv.start;const over=d>10;
+return '<option value="'+i+'"'+(over?' style="color:#f85149"':'')+'>'+esc(iv.label+(over?' ⚠ '+d.toFixed(1)+'s 超限':''))+'</option>';
+}).join('');
+if(prev&&splitIntervalsCache[prev])sel.value=prev;
+applySplitTarget();
+}
+function quickSplit(method,idx){$('splitMethod').value=method;refreshSplit();$('splitTarget').value=String(idx);applySplitTarget();}
+function applySplitTarget(){
+const iv=currentInterval();const d=iv.end-iv.start;
+$('splitWarn').innerHTML=d>10?'<div class="warnbar">当前区间 '+d.toFixed(1)+' 秒，超过单次生成上限 10 秒。建议改用等分 3 段，或生成多段后用 tools/extend_video.ps1 拼接。</div>':'';
+if(duration>0&&dense.length){
+const c=contractForInterval(iv.start,iv.end);fuseContractState=c;
+FUSE_FIELDS.forEach(([k])=>{
+const el=$('ff_'+k);if(!el)return;
+if(k==='motionMain')el.value=c.motion.main;
+else if(k==='keysText')el.value=c.motion.keys.map(x=>'第 '+x.t+'s：'+x.desc).join('\n');
+else el.value=c[k]||'';
+});
+DEFECT_KEYS.forEach(k=>{const el=$('df_'+k);if(el){el.value=c.defects[k];$('dv_'+k).textContent=LEVEL_NAMES[c.defects[k]];}});
+}
+runFusePanel();
+}
+function modulesFromPanel(){return{motion:$('modMotion').checked,scene:$('modScene').checked,anchor:$('modAnchor').checked,defects:$('modDefects').checked,texture:$('modTexture').checked};}
+function contractFromPanel(){
+const base=fuseContractState||{mode:'video'};
+const keys=($('ff_keysText').value||'').split('\n').map(line=>{const m=line.match(/第\s*([\d.]+[–-][\d.]+)s[：:](.*)/);return m?{t:m[1],desc:m[2]}:null;}).filter(Boolean);
+const defects={};DEFECT_KEYS.forEach(k=>defects[k]=parseInt($('df_'+k).value,10));
+return Object.assign({},base,{meta:$('ff_meta').value,anchor:$('ff_anchor').value,env:$('ff_env').value,lens:$('ff_lens').value,light:$('ff_light').value,color:$('ff_color').value,sensor:$('ff_sensor').value,texture:$('ff_texture').value,defects:normalizeDefects(defects),motion:{main:$('ff_motionMain').value,keys},v3text:base.v3text||null});
+}
+function runFusePanel(copy){
+initFusionPanel();if(!$('fuseResult'))return;
+const tier=parseInt($('fuseTier').value,10);
+const r=fuseContract(contractFromPanel(),tier,modulesFromPanel());
+$('fuseResult').innerText=r.text;
+const iv=currentInterval();const d=iv.end-iv.start;
+$('fuseWarn').innerHTML=d>10?'<div class="warnbar">当前区间 '+d.toFixed(1)+' 秒，超过单次生成上限 10 秒。建议改用等分 3 段，或生成多段后用 tools/extend_video.ps1 拼接。</div>':'';
+$('fuseRecords').innerHTML='字数 '+r.count+'/'+tier+'｜仲裁记录：'+esc(r.arbitration.join('；')||'无')+'｜裁剪记录：'+esc(r.trimLog.join(' → ')||'无');
+if(copy)copyText(r.text);
+}
+function fuseEdited(){const t=$('fuseResult').innerText;renderSelfcheck(t);}
+// ===== 输入模式与图片反推 =====
+function setInputMode(m){
+inputMode=m;
+$('tabVideoMode').classList.toggle('active',m==='video');
+$('tabImageMode').classList.toggle('active',m==='image');
+$('imagePanel').style.display=m==='image'?'block':'none';
+['drop','video','meta','btnFrames','toleranceWrap','fpsWrap','danceWrap','depthWrap','keyPosesWrap'].forEach(id=>{const el=$(id);if(el)el.style.display=m==='image'?'none':'';});
+const pools=$('poolsWrap');if(pools)pools.style.display=m==='image'?'none':'';
+$('btnAnalyze').textContent=m==='image'?'开始分析图片':'开始分析';
+$('btnAnalyze').disabled=m==='image'?!imageItems.length:!videoFile;
+$('btnAnalyze').onclick=m==='image'?analyzeImages:function(){startAnalysis(false);};
+}
+function setAppView(v){
+appView=v;
+$('mainLayout').style.display=v==='reverse'?'':'none';
+$('fusionView').style.display=v==='fusion'?'block':'none';
+$('navReverse').classList.toggle('active',v==='reverse');
+$('navFusion').classList.toggle('active',v==='fusion');
+if(v==='fusion')initFusionTool();
+}
+async function onImages(files){
+const list=Array.from(files||[]).slice(0,6);imageItems=[];
+for(const f of list){
+if(!/image\/(jpeg|png|webp)/.test(f.type)&&!/\.(jpe?g|png|webp)$/i.test(f.name)){alert(f.name+' 不是 jpg / png / webp，已跳过。');continue;}
+if(f.size>20*1024*1024){alert(f.name+' 超过单张 20MB 上限，已跳过。');continue;}
+const url=URL.createObjectURL(f);
+const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url;});
+imageItems.push({file:f,url,img,w:img.naturalWidth,h:img.naturalHeight});
+}
+$('imgMeta').innerHTML=imageItems.length?imageItems.map((x,i)=>'<b>'+(i+1)+'. '+esc(x.file.name)+'</b> · '+x.w+'×'+x.h+' · 宽高比 '+(x.w/x.h).toFixed(2)).join('<br>'):'尚未选择图片。';
+$('imgPreview').innerHTML=imageItems.map(x=>'<img class="imgprev" src="'+x.url+'" alt="参考图片">').join('');
+$('btnAnalyze').disabled=!imageItems.length;
+if(imageItems.length)analyzeImages();
+}
+function imageStats(item){
+const w=160,h=Math.max(2,Math.round(item.h/item.w*160));
+const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});
+ctx.drawImage(item.img,0,0,w,h);const d=ctx.getImageData(0,0,w,h).data;
+let r=0,g=0,b=0;const gray=new Float32Array(w*h);
+for(let i=0;i<w*h;i++){r+=d[i*4];g+=d[i*4+1];b+=d[i*4+2];gray[i]=0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2];}
+const colMean=[],rowMean=[];
+for(let x=0;x<w;x++){let s=0;for(let y=0;y<h;y++)s+=gray[y*w+x];colMean.push(s/h);}
+for(let y=0;y<h;y++){let s=0;for(let x=0;x<w;x++)s+=gray[y*w+x];rowMean.push(s/w);}
+function lines(means){
+const out=[];const avg=means.reduce((a,v)=>a+v,0)/means.length;
+for(let i=2;i<means.length-2;i++){
+if(Math.abs(means[i]-avg)>42&&Math.abs(means[i]-means[i-2])>30&&Math.abs(means[i]-means[i+2])>30){
+const pos=i/means.length;
+if(pos>0.15&&pos<0.85&&!out.some(p=>Math.abs(p-pos)<0.12))out.push(pos);
+}
+}
+return out;
+}
+const colLines=lines(colMean),rowLines=lines(rowMean);
+// 前景包围盒：与四角背景色差异大的像素
+const bg=[d[0],d[1],d[2]];let minX=w,maxX=0,minY=h,maxY=0,count=0,sx=0,sy=0;
+for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;const diff=Math.abs(d[i]-bg[0])+Math.abs(d[i+1]-bg[1])+Math.abs(d[i+2]-bg[2]);if(diff>90){count++;sx+=x;sy+=y;if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;}}
+const bbox=count>20?{x:minX/w,y:minY/h,w:(maxX-minX)/w,h:(maxY-minY)/h,cx:sx/count/w*100,cy:sy/count/h*100}:{x:0.2,y:0.1,w:0.6,h:0.8,cx:50,cy:50};
+return {avgR:r/(w*h),avgG:g/(w*h),avgB:b/(w*h),colLines,rowLines,bbox,grid:gridFromLines(colLines,rowLines)};
+}
+function poseTemplate(bb){
+const tilt=Math.round((bb.cx-50)/5),lean=Math.round((bb.cy-50)/6);
+return '头部旋转约 0 度，向'+(tilt>=0?'右':'左')+'侧倾 '+Math.abs(tilt)+' 度；躯干前倾约 '+Math.max(0,lean)+' 度，转体约 0 度；左臂肘部弯折约 15 度，手部位于身体左侧；右臂肘部弯折约 15 度，手部位于身体右侧；重心落于双脚中心，骨盆倾斜约 '+Math.abs(tilt)+' 度，膝关节弯折约 5 度，双腿不交叠（pose 为规则估算模板，需手动核对）';
+}
+function analyzeImages(){
+if(!imageItems.length){alert('请先拖入参考图片。');return;}
+const item=imageItems[0];const st=imageStats(item);
+const cam=ruleCamera(st.bbox.h,st.bbox.cy),l=ruleLight(st.avgR,st.avgG,st.avgB);
+const aspect=item.w>=item.h?(item.w/item.h>1.4?'16:9':'1:1'):'9:16';
+imageContract={mode:'image',filename:item.file.name,
+meta:aspect+', '+(item.w/item.h).toFixed(2)+' 宽高比, '+cam.text,
+anchor:'人物外观、发型、服装、鞋履、场景布置、光线色温一律以参考图为准，不新增、不替换、不美化任何元素。',
+env:'前景为画面下部区域，中景为主体所在平面，背景为后部空间；材质细节以参考图为准，空间纵深中等（规则估算）',
+lens:'手机主摄 26mm 等效，f/1.8，轻微桶形畸变，边缘锐度中等；焦外散景圆形（规则估算）',
+light:l.text,
+color:'白平衡约 '+l.kelvin+'K，中对比，暗部保留细节；饱和分布以参考图为准，肤色还原自然（规则估算）',
+sensor:'暗部轻微颗粒噪点，动态范围中等，压缩轻微；快门约 1/125s（规则估算）',
+defects:normalizeDefects({distortion:1,vignette:1,noise:1,highlight:1,motionblur:1,compress:1}),
+pose:poseTemplate(st.bbox),texture:textureLine(),bbox:st.bbox,grid:st.grid};
+const multiNote=st.grid.multi?'<div class="warnbar">检测到多主体，建议单张裁切后分别处理。'+esc(st.grid.suggestion)+'。</div>':'';
+$('imgMeta').innerHTML+='<br>① 解码归一：'+item.w+'×'+item.h+'，色彩空间 sRGB（浏览器默认）<br>② 主体识别：'+(st.grid.multi?'多主体 / 多宫格（'+st.grid.cols+'×'+st.grid.rows+'）':'单主体')+'<br>③ 静态构图分析完成（规则估算）<br>④ 融合输出见右栏。'+multiNote;
+renderImageOutput();
+setStatus('图片分析完成。');
+}
+function renderImageOutput(){
+if(!imageContract)return;
+const r=imageUseText(imageContract,420,imageUse);
+$('imageOutput').innerHTML='<div class="card"><h4>图片反推结果</h4>'
++'<div class="row"><button class="btn'+(imageUse==='A'?' primary':'')+'" onclick="setImageUse(\'A\')">用途 A 作为参考图重绘</button><button class="btn'+(imageUse==='B'?' primary':'')+'" onclick="setImageUse(\'B\')">用途 B 作为视频首帧</button><button class="btn'+(imageUse==='C'?' primary':'')+'" onclick="setImageUse(\'C\')">用途 C 提取为角色资产描述</button></div>'
++'<pre id="imageResult" contenteditable="true" oninput="renderSelfcheck(this.innerText)">'+esc(r.text)+'</pre>'
++'<div class="log">字数 '+r.count+'/420（标准）｜含【姿态】、无【动作主线】（用途 C 除外）</div>'
++'<div class="row"><button class="btn green" onclick="copyText(document.getElementById(\'imageResult\').innerText)">复制结果</button></div></div>';
+renderSelfcheck(r.text);
+}
+function setImageUse(u){imageUse=u;renderImageOutput();}
+function imgCropSubject(){
+if(!imageItems.length){alert('请先上传图片。');return;}
+if(!imageContract)analyzeImages();
+const item=imageItems[0],bb=imageContract.bbox;
+const c=document.createElement('canvas');c.width=Math.round(item.w*bb.w);c.height=Math.round(item.h*bb.h);
+c.getContext('2d').drawImage(item.img,item.w*bb.x,item.h*bb.y,c.width,c.height,0,0,c.width,c.height);
+const url=c.toDataURL('image/jpeg',0.9);
+$('imgCropOut').innerHTML='<div class="note">裁切主体预览（自动框选，可重新上传裁切图手动调整）：</div><img class="imgprev" src="'+url+'"><div class="row"><button class="btn" onclick="downloadDataUrl(\''+url+'\',\'crop_subject.jpg\')">下载裁切图</button></div>';
+}
+function imgAsReference(){
+if(!imageItems.length){alert('请先上传图片。');return;}
+refFrames.push({t:0,label:'图片参考·'+imageItems[0].file.name,dataUrl:imageItems[0].url,selected:true});
+renderReferencePool();alert('已存入参考帧池，供后续生成使用。');
+}
+function imgSimilar(){if(!imageContract)analyzeImages();setImageUse('A');document.getElementById('imageOutput').scrollIntoView({behavior:'smooth'});}
+function imgExtractPose(){
+if(!imageContract)analyzeImages();
+$('imageOutput').innerHTML='<div class="card"><h4>抽出姿态</h4><pre id="imageResult" contenteditable="true">'+esc(imageContract.pose)+'</pre><div class="row"><button class="btn green" onclick="copyText(document.getElementById(\'imageResult\').innerText)">复制 pose</button></div></div>';
+}
+function imgCopyPath(){
+if(!imageItems.length){alert('请先上传图片。');return;}
+copyText(imageItems[0].file.name);
+alert('浏览器无法读取本地完整路径，已复制文件名：'+imageItems[0].file.name);
+}
+// ===== 独立融合器 =====
+const FUSION_PRESETS={
+'手机竖拍写实':{meta:'9:16, [X]s, 30fps, 平视，手机竖拍，机位与视平线齐平，中近景',light:'主光自右前方45度，3200K，软光；左后方有4500K冷色补光',lens:'手机主摄26mm等效，f/1.8，轻微桶形畸变',defects:'畸变 弱 · 暗角 弱 · 色散 无 · 暗部噪点 弱 · 高光溢出 弱 · 分层模糊 弱 · 压缩痕迹 弱',texture:'浅景深，背景虚化，胶片颗粒，写实摄影'},
+'相机电影感':{meta:'16:9, [X]s, 24fps, 平视，相机固定机位，中景',lens:'50mm等效，f/2.8，边缘锐度高；焦外散景圆形',light:'主光自左前方45度，4500K，硬光，衰减明显',color:'白平衡4500K，高对比，暗部保留细节',texture:'浅景深，胶片颗粒，写实摄影'},
+'竖屏自拍':{meta:'9:16, [X]s, 30fps, 平视，手机前摄，机位与视平线齐平，近景',lens:'手机前摄24mm等效，f/2.2，轻微桶形畸变',light:'主光自正前方，4500K，软光',texture:'深景深，手机直出感，轻微高感颗粒'},
+'室内暖光':{meta:'9:16, [X]s, 24fps, 平视，机位约1.3m高，中景',light:'主光自上方45度，3200K，软光；暗部有地面方向环境反射光',color:'白平衡偏暖3200K，中对比，肤色还原自然',env:'前景为地面区域，中景为主体平面，背景为墙面，空间纵深中等',texture:'浅景深，背景虚化，胶片颗粒，写实摄影'},
+'极简白棚':{meta:'9:16, [X]s, 24fps, 平视，机位约1.3m高，全景',env:'前景为浅色地面，中景为主体平面，背景为浅色背景墙，空间纵深浅',light:'主光自正前方，4500K，软光，衰减平缓',color:'白平衡4500K，低对比，饱和分布均匀',texture:'深景深，写实摄影'}};
+let fusionSlots={},fusionSources={},fusionUnrecognized=[];
+function initFusionTool(){
+const v=$('fusionView');if(!v||v.dataset.done)return;v.dataset.done='1';
+v.innerHTML='<div class="fusionlayout">'
++'<section class="col show"><h2>融合器 · 粘入区</h2><p style="font-size:12px;color:var(--muted)">零散提示词 → 合并 → 成品。纯文本工具，不依赖视频分析。</p>'
++'<textarea id="fusionPaste" rows="10" placeholder="把任意提示词粘在这里，可多段混排"></textarea>'
++'<div class="row"><button class="btn primary" onclick="fusionParse()">自动解析</button><button class="btn" onclick="fusionImport()">从反推净化器导入</button><button class="btn" onclick="fusionClear()">清空全部</button></div>'
++'<div class="log" id="fusionPreview">尚未解析。</div><div id="fusionUnrec"></div>'
++'<h3>一键预设</h3><div class="row">'+Object.keys(FUSION_PRESETS).map(n=>'<button class="btn" onclick="fusionPreset(\''+n+'\')">'+n+'</button>').join('')+'</div></section>'
++'<section class="col show"><h2>槽位区</h2><div id="fusionSlotArea"></div></section>'
++'<section class="col show"><h2>输出区</h2>'
++'<label class="field">字数档位<select id="fusionTier" onchange="fusionRender()"><option value="300">精简 300</option><option value="420" selected>标准 420</option><option value="560">完整 560</option></select></label>'
++'<pre id="fusionResult" contenteditable="true"></pre>'
++'<div class="row"><button class="btn green" onclick="copyText(document.getElementById(\'fusionResult\').innerText)">复制全文</button></div>'
++'<details><summary>校验 / 仲裁 / 裁剪记录</summary><div class="log" id="fusionRecords"></div></details>'
++'<div class="log" id="fusionStats"></div><div id="fusionRisk"></div></section></div>';
+renderFusionSlots();fusionRender();
+}
+function renderFusionSlots(){
+const groups={};SLOT_DEFS.forEach(([k,label,g])=>{(groups[g]=groups[g]||[]).push([k,label]);});
+$('fusionSlotArea').innerHTML=Object.keys(groups).map(g=>'<details class="slotgroup" open><summary>'+g+'</summary>'+groups[g].map(([k,label])=>{
+const val=fusionSlots[k]||'';
+return '<div class="slot"><label><span>'+label+'</span><span>'+val.length+' 字 · '+(fusionSources[k]||'手动输入')+' <button class="btn" style="padding:2px 8px" onclick="fusionClearSlot(\''+k+'\')">清空本项</button></span></label><textarea rows="2" oninput="fusionSlotInput(\''+k+'\',this.value)">'+esc(val)+'</textarea></div>';
+}).join('')+'</details>').join('');
+}
+function fusionSlotInput(k,v){fusionSlots[k]=v;fusionSources[k]='手动输入';fusionRender();}
+function fusionClearSlot(k){fusionSlots[k]='';fusionSources[k]='手动输入';renderFusionSlots();fusionRender();}
+function fusionClear(){fusionSlots={};fusionSources={};fusionUnrecognized=[];$('fusionPaste').value='';$('fusionPreview').textContent='已清空。';$('fusionUnrec').innerHTML='';renderFusionSlots();fusionRender();}
+function fusionParse(){
+const r=parseSlots($('fusionPaste').value);
+Object.keys(r.slots).forEach(k=>{fusionSlots[k]=fusionSlots[k]?fusionSlots[k]+'；'+r.slots[k]:r.slots[k];fusionSources[k]='自动解析';});
+fusionUnrecognized=r.unrecognized;
+const filled=Object.keys(r.slots).length;
+$('fusionPreview').innerHTML='识别 '+r.blocks+' 段，填入 '+filled+' 个槽位，未识别 '+r.unrecognized.length+' 段。';
+$('fusionUnrec').innerHTML=r.unrecognized.map((u,i)=>'<div class="note">未识别：'+esc(u)+'<div class="row"><select id="unrecSel'+i+'">'+SLOT_DEFS.map(([k,label])=>'<option value="'+k+'">'+label+'</option>').join('')+'</select><button class="btn" onclick="fusionAssignUnrec('+i+')">指派到该槽位</button></div></div>').join('');
+renderFusionSlots();fusionRender();
+}
+function fusionAssignUnrec(i){
+const k=$('unrecSel'+i).value;fusionSlots[k]=fusionSlots[k]?fusionSlots[k]+'；'+fusionUnrecognized[i]:fusionUnrecognized[i];fusionSources[k]='手动输入';
+fusionUnrecognized.splice(i,1);renderFusionSlots();fusionRender();
+$('fusionUnrec').innerHTML=fusionUnrecognized.length?'仍有 '+fusionUnrecognized.length+' 段未识别，可重新自动解析后指派。':'未识别段已全部指派。';
+}
+function fusionPreset(name){
+const p=FUSION_PRESETS[name];Object.keys(p).forEach(k=>{fusionSlots[k]=p[k];fusionSources[k]='预设';});
+renderFusionSlots();fusionRender();
+}
+function fusionImport(){
+let c=null;
+if(imageContract)c=imageContract;
+else if(fuseContractState)c=fuseContractState;
+else if(segments.length)c=contractForInterval(segments[0].start,segments[0].end);
+if(!c){alert('尚无分析结果，请先在反推净化器完成一次分析。');return;}
+const map={meta:c.meta,anchor:c.anchor,env:c.env,lens:c.lens,light:c.light,color:c.color,sensor:c.sensor,texture:c.texture,pose:c.pose||'',defects:typeof c.defects==='string'?c.defects:defectsLine(c.defects),motion:c.motion?c.motion.main:'',keys:c.motion&&c.motion.keys?c.motion.keys.map(k=>'第 '+k.t+'s：'+k.desc).join('\n'):''};
+Object.keys(map).forEach(k=>{if(map[k]){fusionSlots[k]=map[k];fusionSources[k]='导入';}});
+renderFusionSlots();fusionRender();
+$('fusionPreview').textContent='已从反推净化器导入最新分析字段。';
+}
+function fusionRender(){
+if(!$('fusionResult'))return;
+const s=fusionSlots;
+const keys=(s.keys||'').split('\n').map(line=>{const m=line.match(/第\s*([\d.]+[–-][\d.]+)s[：:](.*)/);return m?{t:m[1],desc:m[2]}:null;}).filter(Boolean);
+const isImage=!!s.pose&&!s.motion;
+const c={mode:isImage?'image':'video',meta:s.meta,anchor:s.anchor,env:s.env,lens:s.lens,light:s.light,color:s.color,sensor:s.sensor,defects:s.defects,pose:s.pose,texture:s.texture,motion:{main:s.motion,keys}};
+const tier=parseInt($('fusionTier').value,10);
+const r=fuseContract(c,tier,{motion:true,scene:true,anchor:true,defects:true,texture:true});
+$('fusionResult').innerText=r.text;
+const filled=SLOT_DEFS.filter(([k])=>(s[k]||'').trim()).length;
+const allText=Object.values(s).join('\n');const hits=riskScan(allText);
+$('fusionStats').textContent='字数 '+r.count+' / '+tier+'｜槽位 '+filled+'/'+SLOT_DEFS.length+'｜风险词 '+hits.length;
+$('fusionRecords').innerHTML='仲裁记录：'+esc(r.arbitration.join('；')||'无')+'<br>裁剪记录：'+esc(r.trimLog.join(' → ')||'无');
+$('fusionRisk').innerHTML=hits.length?'<div class="warnbar">检测到 '+hits.length+' 个高风险词，建议改用物理描述，详见词表：'+hits.map(h=>'<span class="risk">'+esc(h.word)+'</span>（'+h.cat+'）').join(' ')+'</div>':'';
+}
+initFusionPanel();refreshSplit();
+
+setStatus('就绪：请上传视频或切换图片模式。');
 </script>
 </body>
 </html>
